@@ -4,6 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>hf-lens</title>
+    <script>
+      // First paint in the theme picked in Controls (src/theme.ts, same key); before the first pick, the OS's.
+      try { var theme = localStorage.getItem('gpt-oss.theme') } catch (e) {}
+      document.documentElement.dataset.theme =
+        theme === 'light' || theme === 'dark' ? theme : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    </script>
   </head>
   <body>
     <div id="root"></div>

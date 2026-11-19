@@ -1,9 +1,8 @@
-/* hf-lens — capalo timetable world: paper ground, ink type, line-blue band, yellow "now". */
+/* hf-lens — capalo timetable world: paper ground, ink type, a line-blue band, blue for interaction, yellow "now"; vivid, well-separated category colours as in a defragmenter legend. */
 
 :root {
-  --font-display: 'Barlow Semi Condensed', 'Arial Narrow', sans-serif;
-  --font-text: 'Public Sans', system-ui, sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, monospace;
+  --font-ui: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   /* Type roles (HTML; diagram SVG text keeps literal sizes, mirrored by its layout maths). */
   --type-micro: 12px; /* legends, attention-kind tags */
@@ -13,34 +12,71 @@
   --type-lead: 17px; /* brand, sidebar headings */
   --type-heading: 20px; /* sub-headings, fact values */
   --type-title: 24px; /* section titles */
+  --token-chip-h: 40px; /* metered token chips, and what lines up with them: the prompt box, the vector strips */
 
-  --paper: #f6f5f0;
-  --ink: #14181c;
-  --muted: #545b63;
-  --hairline: #d4d1c7;
-  --field: #fdfdfb;
-  --field-edge: #83888f;
-  --line: #0a62a6;
-  --line-hover: #084f87;
-  --band: #0a62a6;
-  --band-ink: #ffffff;
-  --band-muted: #d5e6f5;
-  --now: #ffd21f;
-  --now-ink: #14181c;
-  --now-wash: #fbefb4;
-  --select: rgb(10 98 166 / 0.1);
-  --hover: rgb(10 98 166 / 0.05);
-  --track: rgb(84 91 99 / 0.12);
+  --paper: oklch(0.985 0.003 255);
+  --chrome: oklch(0.962 0.006 255);
+  --field: oklch(1 0 0);
+  --track: oklch(0.93 0.008 255);
+  --hairline: oklch(0.9 0.008 255);
+  --field-edge: oklch(0.64 0.015 255);
+  --muted: oklch(0.5 0.02 255);
+  --ink: oklch(0.24 0.02 255);
+  --line: oklch(0.52 0.15 255);
+  --line-hover: oklch(0.46 0.15 255);
+  --on-line: oklch(1 0 0);
+  --hover: oklch(0.52 0.15 255 / 0.06);
+  /* The one selection look, everywhere (the diagram's selector, the theme toggle's fill): --line, nothing else; text
+     and fill stay as they are. Hover never draws it. */
+  --now: oklch(0.86 0.17 92);
+  /* "Now" as a line or text: the yellow vanishes on paper, so light themes draw it in a golden ochre (3:1 on paper,
+     clear of sliding orange); fills keep --now. */
+  --now-line: oklch(0.67 0.155 85);
+  --now-ink: oklch(0.24 0.02 255);
+  --now-wash: oklch(0.95 0.06 95);
+  /* Every --now line (the token's wires, part outlines, the lens cursor) is this one thin width. */
+  --now-stroke: 1.5;
+  --band: oklch(0.48 0.13 252);
+  --band-ink: oklch(1 0 0);
+  --band-muted: oklch(0.9 0.04 250);
 
-  /* Domain colours: attention type and storage dtype. */
-  --sliding: #8f5b00;
-  --full: #14181c;
-  --bf16: #5a6169;
-  --mxfp4: #176b39;
-  --fail: #b42a21;
-  --dtype-int64: #b86e00;
-  --dtype-bf16: #0a62a6;
-  --dtype-mxfp4: #147a3d;
+  /* Domain colours: attention type and storage dtype, from the Okabe–Ito set (colour-blind safe, one categorical
+     palette for both themes, so a hue means the same thing on paper and at night). The canvas tiers carry the theme;
+     these stay put. bf16 is the one near-neutral, a blue-grey, since most weights are bf16 and the rest should stand
+     out against it. */
+  --sliding: #e69f00; /* orange */
+  --full: #56b4e9; /* sky blue */
+  --bf16: oklch(0.62 0.035 250); /* blue-grey */
+  --mxfp4: #009e73; /* bluish green */
+  --mxfp8: #cc79a7; /* reddish purple */
+  --nvfp4: #d55e00; /* vermillion */
+  /* Alternate tone for a memory segment whose left neighbour has the same kind and tint: the same hue a step further
+     from the canvas (darker on paper, lighter at night). */
+  --alt-dl: -0.12;
+  --sliding-alt: oklch(from var(--sliding) calc(l + var(--alt-dl)) c h);
+  --bf16-alt: oklch(from var(--bf16) calc(l + var(--alt-dl)) c h);
+  --mxfp4-alt: oklch(from var(--mxfp4) calc(l + var(--alt-dl)) c h);
+  --mxfp8-alt: oklch(from var(--mxfp8) calc(l + var(--alt-dl)) c h);
+  --nvfp4-alt: oklch(from var(--nvfp4) calc(l + var(--alt-dl)) c h);
+  /* Idle experts: a near-neutral of the segment's hue, pale (light) or deep (dark), so the stored-but-skipped bulk
+     recedes behind the vivid experts read beside it; any real chroma on a pale red reads as pink. */
+  --idle-l: 0.86;
+  --idle-c: 0.1;
+  /* Expert grid cells and the mask/grid frame: quiet, but legible against the field. */
+  --cell: oklch(0.8 0.014 255);
+  --frame: oklch(0.66 0.018 255);
+  /* Dark teal wires between the diagram's boxes; the boxes themselves take their dtype's colour. */
+  --wire: oklch(0.45 0.055 205);
+  /* Domain hues as text: the same hue at the theme's text lightness (fills are tuned for 3:1, text needs 4.5:1). */
+  --domain-text-l: 0.5;
+  --domain-text-c: 0.2;
+  --sliding-text: oklch(from var(--sliding) var(--domain-text-l) min(c, var(--domain-text-c)) h);
+  --full-text: oklch(from var(--full) var(--domain-text-l) min(c, var(--domain-text-c)) h);
+  --bf16-text: oklch(from var(--bf16) var(--domain-text-l) min(c, var(--domain-text-c)) h);
+  --mxfp4-text: oklch(from var(--mxfp4) var(--domain-text-l) min(c, var(--domain-text-c)) h);
+  --mxfp8-text: oklch(from var(--mxfp8) var(--domain-text-l) min(c, var(--domain-text-c)) h);
+  --nvfp4-text: oklch(from var(--nvfp4) var(--domain-text-l) min(c, var(--domain-text-c)) h);
+  --fail: oklch(0.52 0.19 27);
 
   color-scheme: light;
   accent-color: var(--line);
@@ -48,34 +84,34 @@
   scrollbar-color: var(--field-edge) transparent;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #0d141c;
-    --ink: #e9eae4;
-    --muted: #a0a9b3;
-    --hairline: #29343f;
-    --field: #111a24;
-    --field-edge: #5f6b78;
-    --line: #5aaaea;
-    --line-hover: #82c0f1;
-    --band: #0e4573;
-    --band-muted: #b9d4ec;
-    --now-wash: #3a3416;
-    --select: rgb(90 170 234 / 0.14);
-    --hover: rgb(90 170 234 / 0.07);
-    --track: rgb(160 169 179 / 0.14);
+:root[data-theme='dark'] {
+  --paper: oklch(0.195 0.012 255);
+  --chrome: oklch(0.22 0.014 255);
+  --field: oklch(0.245 0.015 255);
+  --track: oklch(0.285 0.014 255);
+  --hairline: oklch(0.315 0.015 255);
+  --field-edge: oklch(0.55 0.02 255);
+  --muted: oklch(0.72 0.02 255);
+  --ink: oklch(0.94 0.008 255);
+  --line: oklch(0.74 0.13 255);
+  --line-hover: oklch(0.8 0.12 255);
+  --on-line: oklch(0.195 0.012 255);
+  --hover: oklch(0.74 0.13 255 / 0.08);
+  --now-wash: oklch(0.3 0.06 95);
+  --now-line: var(--now);
+  --band: oklch(0.37 0.09 252);
+  --band-muted: oklch(0.85 0.05 250);
+  --alt-dl: 0.12;
+  --idle-l: 0.34;
+  --idle-c: 0.2;
+  --cell: oklch(0.38 0.016 255);
+  --frame: oklch(0.5 0.02 255);
+  --wire: oklch(0.72 0.06 200);
+  --domain-text-l: 0.8;
+  --domain-text-c: 0.12;
+  --fail: oklch(0.72 0.17 25);
 
-    --sliding: #f2b63e;
-    --full: #e9eae4;
-    --bf16: #9ba3ac;
-    --mxfp4: #52c482;
-    --fail: #ff7468;
-    --dtype-int64: #f5be4f;
-    --dtype-bf16: #68b8f8;
-    --dtype-mxfp4: #5ee696;
-
-    color-scheme: dark;
-  }
+  color-scheme: dark;
 }
 
 *,
@@ -89,7 +125,7 @@ body {
   margin: 0;
   background: var(--paper);
   color: var(--ink);
-  font: 400 var(--type-body)/1.45 var(--font-text);
+  font: 400 var(--type-body)/1.45 var(--font-ui);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
@@ -125,11 +161,6 @@ kbd {
   word-break: break-all;
 }
 
-.mono.shape {
-  word-break: normal;
-  white-space: nowrap;
-}
-
 .muted {
   color: var(--muted);
 }
@@ -152,36 +183,74 @@ kbd {
   grid-template-rows: auto minmax(0, 1fr);
   height: 100vh;
   height: 100dvh;
+  transition: grid-template-columns 200ms ease;
+}
+
+.app.sidebar-collapsed {
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+
+/* The track slides to the 44px rail while the fixed-width inner panel is clipped, so the controls never reflow
+   mid-slide; once closed the panel turns hidden (out of the tab order and the accessibility tree), and reopening
+   shows it at once. The toggle stays on the rail. */
+.app.sidebar-collapsed .sidebar-inner {
+  visibility: hidden;
+  transition: visibility 0s 200ms;
+}
+
+/* The rail's own edge: the inner panel's border is hidden with it. */
+.app.sidebar-collapsed .sidebar {
+  border-right: 1px solid var(--hairline);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app,
+  .app.sidebar-collapsed .sidebar-inner {
+    transition: none;
+  }
 }
 
 .topbar {
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 20px;
+  flex-wrap: nowrap;
+  gap: 20px;
   padding: 8px 24px;
   background: var(--band);
   color: var(--band-ink);
 }
 
+.logo {
+  flex: none;
+  margin: 0 -8px 0 -12px; /* 12px clear on both sides: the band's 24px padding and 20px gap pulled in to match */
+  color: var(--band-ink);
+}
+.logo-text { font: 700 15px/1 var(--font-ui); letter-spacing: 0.3px; }
+
 .brand {
-  font: 600 var(--type-lead)/1.1 var(--font-display);
+  font: 600 var(--type-lead)/1.1 var(--font-ui);
   letter-spacing: -0.01em;
   white-space: nowrap;
+  flex: none;
 }
 
 .topbar-facts {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
+  flex-wrap: nowrap;
+  gap: 14px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
   margin: 0;
-  font: 500 var(--type-body)/1.2 var(--font-display);
+  font: 500 var(--type-body)/1.2 var(--font-ui);
 }
 
 .topbar-facts div {
   display: flex;
   gap: 5px;
+  flex: none;
+  white-space: nowrap;
 }
 
 .topbar-facts dt {
@@ -190,41 +259,80 @@ kbd {
 
 .topbar-facts dd {
   margin: 0;
-  font-family: var(--font-text);
+  font-family: var(--font-ui);
   font-weight: 400;
 }
 
-.topbar-status {
-  margin-left: auto;
-  font: 500 var(--type-body)/1 var(--font-display);
-}
-
-.topbar .badge {
-  color: var(--band-ink);
-  border-color: var(--band-muted);
-}
-
-.topbar .badge-dot {
-  background: var(--now);
-}
-
-.idle {
-  color: var(--band-muted);
-}
-
-.topbar :focus-visible {
-  outline-color: var(--now);
+/* Shows or hides the sidebar: one well matching the theme picker (28px, hairline edge), pinned to the sidebar's
+   top-right so it never moves out from under the pointer or loses focus; on the collapsed rail it is centred. */
+.sidebar-toggle { position: absolute; top: 12px; right: 15px; z-index: 1; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--hairline); border-radius: 3px; background: var(--track); color: var(--muted); cursor: pointer; }
+.sidebar-toggle:hover { color: var(--ink); background: var(--field); }
+.sidebar-toggle:active { background: var(--hairline); }
+.sidebar-toggle .button-icon { height: 14px; }
+/* The arrow points left into its bar (collapse) while open and right (expand) on the rail. */
+.sidebar-toggle[aria-expanded='false'] .button-icon { transform: rotate(180deg); }
+.app.sidebar-collapsed .sidebar-toggle { right: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-toggle { transition: right 200ms ease, background 120ms ease, color 120ms ease; }
+  .sidebar-toggle .button-icon { transition: transform 200ms ease; }
 }
 
 .sidebar {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--chrome);
+}
+
+.sidebar-inner {
+  width: 280px;
+  height: 100%;
   border-right: 1px solid var(--hairline);
   padding: 12px 14px;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  min-height: 0;
   overflow-y: auto;
 }
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 34px; /* room for the absolutely placed 28px toggle and a 6px gap */
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--hairline);
+  margin-bottom: 2px;
+}
+.sidebar-header-actions { display: flex; align-items: center; gap: 6px; }
+
+.sidebar-title {
+  font: 600 var(--type-lead)/1.1 var(--font-ui);
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+/* The Model row: the picker, then config.json and add-model as square buttons as tall as the select. */
+.model-row { display: flex; gap: 6px; }
+.model-row .field-input { flex: 1; min-width: 0; }
+.model-button.button-secondary { flex: none; width: 28px; padding: 0; }
+/* The Context and Sequences sliders: label and current value on one line, then a native range in the link colour. */
+.stop-slider-head { display: flex; justify-content: space-between; align-items: baseline; }
+.stop-slider-value { font: 500 var(--type-meta)/1.2 var(--font-mono); color: var(--ink); }
+.stop-slider { width: 100%; margin: 0; accent-color: var(--line); }
+
+/* Controls header toggles, both two icon segments in a recessed well whose pressed segment is filled in --line, exactly one pressed: the diagram mode (Network / Layer) and the theme (Light / Dark). The focus ring is drawn inset so it doesn't double the well's border (--on-line on the pressed segment). */
+.theme-switch, .mode-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hairline); border-radius: 3px; background: var(--track); }
+.theme-option, .mode-option { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; padding: 0; border: 0; border-radius: 2px; background: transparent; color: var(--muted); cursor: pointer; }
+.theme-option:hover, .mode-option:hover { color: var(--ink); }
+.theme-option[aria-pressed='true'], .mode-option[aria-pressed='true'] { color: var(--on-line); background: var(--line); }
+.theme-option:focus-visible, .mode-option:focus-visible { outline-offset: -2px; }
+.theme-option[aria-pressed='true']:focus-visible, .mode-option[aria-pressed='true']:focus-visible { outline-color: var(--on-line); }
+.theme-option .button-icon, .mode-option .button-icon { height: 14px; }
+
+/* The name of the sidebar button under the mouse or keyboard focus (HoverTip), fixed so it can leave the scroll box; a plain field-tier label, no shadow (the memory lens stays the one card with one). */
+.hover-tip { position: fixed; z-index: 30; padding: 4px 7px; border: 1px solid var(--hairline); border-radius: 2px; background: var(--field); color: var(--ink); font: 500 var(--type-meta)/1.2 var(--font-ui); white-space: nowrap; pointer-events: none; }
 
 .sidebar .section-title { font-size: var(--type-lead); }
 .sidebar .field-label { font-size: var(--type-meta); }
@@ -239,66 +347,6 @@ kbd {
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
-}
-
-/* Tabs */
-
-.main-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 24px;
-  flex-wrap: wrap;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-.tab {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: -1px; /* the 3 px bar sits on the hairline rule */
-  padding: 6px 8px 8px;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
-  color: var(--muted);
-  font: 500 var(--type-body)/1.2 var(--font-display);
-  letter-spacing: 0.01em;
-  cursor: pointer;
-}
-
-.tab:not([aria-selected='true']):hover {
-  color: var(--ink);
-  border-bottom-color: var(--hairline);
-}
-
-.tab[aria-selected='true'] {
-  color: var(--ink);
-  border-bottom-color: var(--line);
-}
-
-.tab:focus-visible {
-  outline-offset: -2px;
-}
-
-.tab-key {
-  min-width: 16px;
-  padding: 0 4px;
-  border: 1px solid var(--field-edge);
-  border-radius: 2px;
-  color: var(--muted);
-  font: 600 var(--type-micro)/14px var(--font-display);
-  text-align: center;
-}
-
-.tab:hover .tab-key,
-.tab[aria-selected='true'] .tab-key {
-  color: var(--ink);
 }
 
 /* Views: ruled blocks, no cards */
@@ -322,8 +370,8 @@ kbd {
 }
 
 .section-title {
-  font: 600 var(--type-title)/1.15 var(--font-display);
-  letter-spacing: -0.005em;
+  font: 600 var(--type-title)/1.15 var(--font-ui);
+  letter-spacing: -0.01em;
 }
 
 .section-count {
@@ -334,7 +382,7 @@ kbd {
 
 .panel h3 {
   margin-top: 24px;
-  font: 600 var(--type-heading)/1.2 var(--font-display);
+  font: 600 var(--type-heading)/1.2 var(--font-ui);
 }
 
 .table-head {
@@ -345,43 +393,59 @@ kbd {
   gap: 8px 16px;
 }
 
-.global-head {
-  margin-top: 16px;
+.export-button.button-secondary,
+.dtype-chip.button-secondary {
+  gap: 6px;
+  padding: 5px 10px;
+  font-size: var(--type-meta);
 }
+.dtype-chip.button-secondary { font-family: var(--font-mono); }
 
-.table-head h3 {
-  margin-top: 0;
-}
+.table-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dtype-legend { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.dtype-chip.bf16 { --chip: var(--bf16); }
+.dtype-chip.mxfp4 { --chip: var(--mxfp4); }
+.dtype-chip.mxfp8 { --chip: var(--mxfp8); }
+.dtype-chip.nvfp4 { --chip: var(--nvfp4); }
+/* Every type counts by default and its chip looks plain; a click strikes a type out: label muted, swatch hatched. */
+.dtype-chip[aria-pressed='false'] { color: var(--muted); }
+.dtype-chip[aria-pressed='false'] .dtype-swatch { background: transparent; box-shadow: inset 0 0 0 1.5px var(--chip); }
+.dtype-swatch { width: 10px; height: 10px; border-radius: 2px; }
+.dtype-swatch.bf16 { background: var(--bf16); }
+.dtype-swatch.mxfp4 { background: var(--mxfp4); }
+.dtype-swatch.mxfp8 { background: var(--mxfp8); }
+.dtype-swatch.nvfp4 { background: var(--nvfp4); }
 
-/* Status-style badge, reused for attention type and dtype */
+/* Outlined tag for attention type and dtype */
 
-.badge,
 .dtype-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 0 6px;
-  border: 1px solid currentColor;
+  border: 1.5px solid currentColor;
   border-radius: 2px;
-  font: 600 var(--type-meta)/1.35 var(--font-display);
-  letter-spacing: 0.04em;
+  font: 600 var(--type-micro)/1.35 var(--font-mono);
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   white-space: nowrap;
-}
-
-.badge-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: currentColor;
+  background: transparent;
 }
 
 .dtype-tag.bf16 {
-  color: var(--bf16);
+  color: var(--bf16-text);
 }
 
 .dtype-tag.mxfp4 {
-  color: var(--mxfp4);
+  color: var(--mxfp4-text);
+}
+
+.dtype-tag.mxfp8 {
+  color: var(--mxfp8-text);
+}
+
+.dtype-tag.nvfp4 {
+  color: var(--nvfp4-text);
 }
 
 /* Sidebar form */
@@ -401,7 +465,7 @@ kbd {
 
 .field-label {
   color: var(--muted);
-  font: 500 var(--type-body)/1.2 var(--font-display);
+  font: 500 var(--type-body)/1.2 var(--font-ui);
 }
 
 .field-input {
@@ -425,7 +489,7 @@ kbd {
   border: 0;
   background: transparent;
   color: var(--ink);
-  font: 400 var(--type-body)/1.3 var(--font-text);
+  font: 400 var(--type-body)/1.3 var(--font-ui);
   font-variant-numeric: tabular-nums;
 }
 
@@ -434,21 +498,16 @@ kbd {
   outline: none;
 }
 
-/* Media controls and the add-model button: five equal-width buttons spanning the sidebar. */
+/* Media controls: four equal-width buttons spanning the sidebar. */
 .form-actions {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 
 .form-actions-group { display: contents; }
 
-.speed-label { display: flex; justify-content: space-between; }
-.speed-label output { color: var(--ink); font-variant-numeric: tabular-nums; }
-.speed { width: 100%; margin: 2px 0 0; accent-color: var(--line); }
-
 .add-model {
-  grid-column: 1 / -1;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -477,14 +536,13 @@ kbd {
   padding: 8px 18px;
   border: 1px solid var(--line);
   border-radius: 2px;
-  font: 600 var(--type-body)/1.2 var(--font-display);
-  letter-spacing: 0.01em;
+  font: 600 var(--type-body)/1.2 var(--font-ui);
   cursor: pointer;
 }
 
 .button-primary {
   background: var(--line);
-  color: var(--band-ink);
+  color: var(--on-line);
 }
 
 .button-primary:hover:not(:disabled) {
@@ -526,131 +584,112 @@ kbd {
   width: auto;
 }
 
-@media (prefers-color-scheme: dark) {
-  .button-primary {
-    color: #0b1620;
-  }
+/* The timeline under the play controls, as in a video editor: a flat 8 px cell per decoder block at its true x, framed by [ and ] in / out marks for the ends (Input, Output), with a ▼ over the selected one. */
+
+.timeline-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) 16px;
+  align-items: center;
+  margin-top: 2px; /* with the row's own 8 px over the track, room for the ▼ */
 }
-
-/* Layer stack: beads on a rod */
-
-.rod {
+.timeline {
   position: relative;
-  flex: 1 1 320px;
-  height: 28px;
-  cursor: pointer;
+  height: 8px;
   touch-action: none;
   user-select: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 2px 0 4px;
-  outline: none; /* the selected bead and readout already show where focus is */
+  cursor: pointer;
+  outline: none;
 }
-.rod-inner {
-  position: relative;
-  flex: 1;
-  height: 20px;
-  display: grid;
-  grid-template-columns: repeat(var(--beads), minmax(0, 1fr));
-  gap: 1.5px;
-  padding: 2px;
-  background: var(--track);
-  border-radius: 2px;
-  border: 1px solid var(--hairline);
-  box-sizing: border-box;
-}
-.rod-readout {
-  min-width: 32px;
-  text-align: right;
-  font: 600 var(--type-meta)/1 var(--font-display);
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.rod-played {
+/* A 24 px tall pointer target around the 8 px track, the row's height. */
+.timeline::after {
+  content: '';
   position: absolute;
-  left: 0;
+  inset: -8px 0;
+}
+.timeline:focus-visible {
+  outline: 1px solid var(--line);
+  outline-offset: 2px;
+}
+.timeline-cell {
+  position: absolute;
   top: 0;
   bottom: 0;
-  background: var(--now-wash);
-  opacity: 0.6;
-  border-radius: 1px 0 0 1px;
-  pointer-events: none;
-}
-.bead {
-  position: relative;
-  height: 100%;
-  min-width: 1px;
-  border-radius: 1px;
   box-sizing: border-box;
+  border-right: 1px solid var(--chrome); /* a 1 px seam between neighbours, in the sidebar's colour */
 }
-.bead.sliding { background: var(--sliding); opacity: 0.85; }
-.bead.full { background: var(--full); opacity: 0.75; }
-.bead.end { background: var(--bf16); opacity: 0.75; }
-.bead.hover { filter: brightness(1.3); opacity: 1; z-index: 2; }
-.bead.selected {
-  background: var(--line);
-  z-index: 3;
-  opacity: 1;
+/* The ⟩ sits flush against the last cell, as the ⟨ does against the first. */
+.timeline-cell:last-child { border-right: 0; }
+.timeline-cell.sliding { background: var(--sliding); }
+.timeline-cell.full { background: var(--full); }
+.timeline-cell.end { background: var(--bf16); }
+/* An end: a 16 × 24 hit area holding a 2 px ⟨ or ⟩ mark 14 px tall and 6 px wide, its open side flush against the track,
+   its ends reaching 3 px over and under it and its point facing out. */
+.timeline-end {
+  position: relative;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
 }
-.bead.now {
-  background: var(--now);
-  opacity: 1;
-  z-index: 4;
+.timeline-end:hover { color: var(--ink); }
+.timeline-end.selected { color: var(--line); }
+.timeline-end.selected.now { color: var(--now-line); }
+.timeline-end svg {
+  position: absolute;
+  top: 5px;
+  width: 6px;
+  height: 14px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
 }
-.bead.selected::before {
+.timeline-end:first-child svg { right: 0; }
+.timeline-end:last-child svg { left: 0; }
+.timeline-end:focus-visible { outline: 1px solid var(--line); outline-offset: 0; }
+.timeline-cell.selected::before,
+.timeline-cell:hover::before,
+.timeline-end.selected::before,
+.timeline-end:hover::before {
   content: '';
   position: absolute;
   left: 50%;
-  top: -7px;
-  width: 9px;
-  height: 6px;
+  bottom: calc(100% + 4px); /* 1 px above the marks' arms, which reach 3 px over the track: one height everywhere */
+  width: 8px;
+  height: 5px;
   background: var(--line);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
   transform: translateX(-50%);
-  z-index: 6;
-  pointer-events: none;
 }
-.bead.selected.now::before {
-  background: var(--now);
-}
-.rod-label {
-  position: absolute;
-  bottom: 100%;
-  margin-bottom: 6px;
-  transform: translateX(-50%);
-  font: 600 var(--type-micro)/1 var(--font-display);
-  background: var(--ink);
-  color: var(--paper);
-  padding: 3px 6px;
-  border-radius: 3px;
-  white-space: nowrap;
-  pointer-events: none;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.3);
-  z-index: 10;
-  display: none;
-}
-.rod-label.preview { display: block; }
+/* The cell under the pointer: a muted ▼, where a click would move the selection. */
+.timeline-cell:not(.selected):hover::before,
+.timeline-end:not(.selected):hover::before { background: var(--muted); }
+/* The token's cell: the ▼ turns --now while the selection rides with it. */
+.timeline-cell.selected.now::before,
+.timeline-end.selected.now::before { background: var(--now-line); }
+/* Over a mark, the ▼ sits centred over it, at the same height as over the cells. */
+.timeline-end:is(.selected, :hover)::before { top: -1px; bottom: auto; }
+.timeline-end:first-child:is(.selected, :hover)::before { left: calc(100% - 3px); }
+.timeline-end:last-child:is(.selected, :hover)::before { left: 3px; }
 
-.attn-kind { font: 600 var(--type-micro)/1.2 var(--font-display); white-space: nowrap; }
-.attn-kind.sliding { color: var(--sliding); }
-.attn-kind.full { color: var(--full); }
+.attn-kind { font: 600 var(--type-micro)/1.2 var(--font-ui); white-space: nowrap; }
+.attn-kind.sliding { color: var(--sliding-text); }
+.attn-kind.full { color: var(--full-text); }
 
 .layer-detail { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--ink); }
-.detail-title { display: flex; align-items: baseline; gap: 8px; font: 600 var(--type-body)/1.2 var(--font-display); }
+.detail-title { display: flex; align-items: baseline; gap: 8px; font: 600 var(--type-body)/1.2 var(--font-ui); }
 .detail-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0; font-size: var(--type-meta); }
 .detail-facts div { display: contents; }
 .detail-facts dt { color: var(--muted); }
 .detail-facts dd { margin: 0; }
 
-/* Tables: an ink rule opens, hairlines divide */
-
-.table-wrap {
-  overflow-x: auto;
-}
+/* Tables: an ink rule opens, hairlines divide; full width on a fixed grid, columns equal unless a table sets their shares */
 
 table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   border-top: 1px solid var(--ink);
 }
@@ -663,6 +702,12 @@ td {
   vertical-align: baseline;
 }
 
+/* Code names wrap only where a column is too narrow for them. */
+td.mono {
+  word-break: normal;
+  overflow-wrap: anywhere;
+}
+
 th:last-child,
 td:last-child {
   padding-right: 0;
@@ -670,7 +715,7 @@ td:last-child {
 
 thead th {
   color: var(--muted);
-  font: 500 var(--type-meta)/1.2 var(--font-display);
+  font: 500 var(--type-meta)/1.2 var(--font-ui);
 }
 
 th.num {
@@ -678,11 +723,11 @@ th.num {
 }
 
 tbody td:first-child:not(.num):not(.mono) {
-  font: 600 var(--type-body)/1.3 var(--font-display);
+  font: 600 var(--type-body)/1.3 var(--font-ui);
 }
 
 tbody td .muted.small {
-  font: 400 var(--type-meta)/1.3 var(--font-text);
+  font: 400 var(--type-meta)/1.3 var(--font-ui);
 }
 
 tfoot th,
@@ -692,369 +737,51 @@ tfoot td {
 }
 
 tfoot th {
-  font: 600 var(--type-body)/1.3 var(--font-display);
+  font: 600 var(--type-body)/1.3 var(--font-ui);
 }
-
-.share {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 170px;
-}
-
-.bar-track {
-  flex: 1;
-  height: 4px;
-  background: var(--track);
-}
-
-.bar {
-  display: block;
-  height: 100%;
-  min-width: 2px;
-}
-
-.bar.bf16 {
-  background: var(--bf16);
-}
-
-.bar.mxfp4 {
-  background: var(--mxfp4);
-}
-
-.bar.kv {
-  background: var(--line);
-}
-
-/* KV cache: three bars on one scale per row */
-.kv-bars {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.kv-bars .bar {
-  height: 4px;
-}
-
-.bar.gqa {
-  background: var(--bf16);
-  opacity: 0.6;
-}
-
-.bar.mha {
-  background: var(--bf16);
-  opacity: 0.3;
-}
-
-.swatch {
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 6px;
-  border-radius: 2px;
-}
-
-/* Tensor table: group subheadings */
-.group-row th {
-  padding-top: 14px;
-  color: var(--muted);
-  font: 600 var(--type-meta)/1.2 var(--font-display);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-/* Block detail diagram */
 
 .diagram-scroll {
   overflow-x: auto;
-  /* Thin bar in its own gutter under the weight tape, not over it (overlay scrollbars draw inside the box). */
-  scrollbar-width: thin;
-  padding-bottom: 12px;
-}
-
-.block-svg {
-  display: block;
-  width: 100%;
-  max-width: 920px;
-  height: auto;
-}
-
-.block-svg .t {
-  fill: var(--ink);
-  font-family: var(--font-mono);
-  font-size: 13px;
-}
-
-.block-svg .title {
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.block-svg .muted-t {
-  fill: var(--muted);
-}
-
-.block-svg .active-t {
-  fill: var(--line);
-}
-
-.block-svg .shape-t {
-  fill: var(--muted);
-  font-size: 12px;
-}
-
-.block-svg .bf16-t {
-  fill: var(--bf16);
-}
-
-.block-svg .mxfp4-t {
-  fill: var(--mxfp4);
-}
-
-.block-svg .dtype {
-  font-family: var(--font-display);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.block-svg .box {
-  fill: var(--field);
-  stroke: var(--hairline);
-  stroke-width: 1.5;
-}
-
-.block-svg .box.sub {
-  fill: transparent;
-}
-
-.block-svg .box.norm {
-  stroke: var(--bf16);
-}
-
-.block-svg .residual {
-  stroke: var(--ink);
-  stroke-width: 4;
-}
-
-.block-svg .wire {
-  stroke: var(--muted);
-  stroke-width: 1.5;
-}
-
-.block-svg .junction circle {
-  fill: var(--paper);
-  stroke: var(--ink);
-  stroke-width: 3;
-}
-
-.block-svg .junction text {
-  fill: var(--ink);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.block-svg .cell {
-  fill: var(--paper);
-  stroke: var(--hairline);
-}
-
-.block-svg .cell.on {
-  fill: var(--line);
-  stroke: var(--line);
-}
-
-.svg-box {
-  cursor: pointer;
-  outline: none;
-}
-
-.svg-box:hover .box:first-child {
-  fill: var(--hover);
-}
-
-.svg-box:focus-visible .box:first-child {
-  stroke: var(--line) !important;
-  stroke-width: 3;
-}
-
-.svg-box.pressed .box:first-child {
-  fill: var(--select);
-  stroke-width: 3;
-}
-
-/* Attention */
-
-.masks {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  border-top: 1px solid var(--ink);
-}
-
-.mask-panel {
-  margin: 0;
-  padding: 12px 12px 12px 0;
-  border-bottom: 1px solid var(--hairline);
-}
-
-.mask-panel.current {
-  background: var(--select);
-}
-
-.mask-panel svg {
-  display: block;
-  width: 100%;
-  max-width: 320px;
-  height: auto;
-  margin: 0 auto;
-}
-
-.mask-panel figcaption {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  font: 500 var(--type-body)/1.3 var(--font-display);
-}
-
-.mask-panel figcaption strong {
-  font-weight: 600;
-}
-
-.mask-panel .t,
-.heads .t {
-  fill: var(--muted);
-  font-family: var(--font-mono);
-}
-
-.mask-panel .small-t,
-.heads .small-t {
-  font-size: 10px;
-}
-
-.mask-bg {
-  fill: var(--field);
-  stroke: var(--hairline);
-}
-
-.mask-panel.sliding .mask-on {
-  fill: var(--sliding);
-}
-
-.mask-panel.full .mask-on {
-  fill: var(--full);
-  opacity: 0.8;
 }
 
 .kda-stop { stop-color: var(--sliding); }
 
-.mask-sink {
-  fill: var(--muted);
-}
+/* Network diagram: residual stream with branching sublayers, flat activation bars and oblique boxes for 2-D tensors */
 
-.mask-panel .dim {
-  stroke: var(--muted);
-  stroke-width: 1;
-}
-
-.current-badge {
-  color: var(--line);
-}
-
-.heads {
-  margin: 0;
-}
-
-.heads svg {
-  display: block;
-  width: 100%;
-  max-width: 760px;
-  height: auto;
-}
-
-.q-head {
-  fill: var(--bf16);
-}
-
-.kv-head {
-  fill: var(--field);
-  stroke: var(--ink);
-}
-
-.heads .kv-label {
-  fill: var(--ink);
-}
-
-.head-link {
-  stroke: var(--hairline);
-  stroke-width: 1;
-}
-
-
-/* Network diagram: residual stream with branching sublayers, oblique activation slabs */
-
-/* min-width is the layout width (set inline): drawn at least 1:1 so labels keep their px sizes; the column scrolls. */
+/* Drawn 1:1 at its viewBox size (set inline: an auto height rounds on a wide strip, and the drawing would shrink and
+   centre off the column's edge), from the column's left edge, so the tape's head and first bar line up with the memory
+   map's above at any group width; a group wider than the column scrolls. */
 .net-svg {
   display: block;
-  width: 100%;
-  height: auto;
 }
 
 .slab .face {
+  fill: var(--sf);
   stroke: var(--ink);
   stroke-width: 0.8;
   stroke-linejoin: round;
 }
 
-.slab .front { fill-opacity: 0.22; }
-.slab .top { fill-opacity: 0.1; }
-.slab .side { fill-opacity: 0.38; }
-
-.slab.bf16 .face { fill: var(--bf16); }
-.slab.mxfp4 .face { fill: var(--mxfp4); }
-.slab.sliding .face { fill: var(--sliding); }
-.slab.full .face { fill: var(--full); }
-.slab.output .face { fill: var(--line); }
-.slab.input .face { fill: var(--muted); }
-
-.slab.sliding .front,
-.slab.full .front,
-.slab.output .front { fill-opacity: 0.55; }
-
-.slab .hidden-edge {
-  stroke: var(--muted);
-  stroke-width: 0.6;
-  stroke-dasharray: 3 2;
-}
+/* Flat faces in their part's dtype colour, as the dtype chips. */
+.slab.bf16 { --sf: var(--bf16); }
+.slab.mxfp4 { --sf: var(--mxfp4); }
+.slab.mxfp8 { --sf: var(--mxfp8); }
+.slab.nvfp4 { --sf: var(--nvfp4); }
+.slab.int64 { --sf: var(--muted); }
+.slab-elide { fill: var(--ink); }
 
 /* The residual stream is the main road, as in the Block diagram; branches are its wires. */
 .net-stream {
-  stroke: var(--ink);
+  stroke: var(--wire);
   stroke-width: 2;
 }
 
 .net-arrowhead-stream {
-  fill: var(--ink);
-}
-
-.net-stream-label {
-  fill: var(--muted);
-  font-family: var(--font-mono);
-  font-size: 12px;
+  fill: var(--wire);
 }
 
 .net-wire {
-  stroke: var(--muted);
-  stroke-width: 2;
-  transition: stroke 220ms ease, stroke-width 220ms ease;
-}
-
-.net-connector {
-  stroke: var(--muted);
+  stroke: var(--wire);
   stroke-width: 2;
   transition: stroke 220ms ease, stroke-width 220ms ease;
 }
@@ -1064,30 +791,44 @@ tfoot th {
 }
 
 .net-tap {
-  fill: var(--muted);
+  fill: var(--wire);
   transition: fill 220ms ease;
 }
 
+/* ⊕ in the wires' colour and weight: a canvas-filled disc, so the stream under it never shows, crossed edge to edge so
+   the stream and the incoming branch read as running through it. */
 .net-svg .junction circle {
   fill: var(--paper);
-  stroke: var(--ink);
+  stroke: var(--wire);
   stroke-width: 2;
-  transition: stroke 220ms ease, fill 220ms ease;
-}
-
-.net-svg .junction path {
-  stroke: var(--ink);
-  stroke-width: 1.6;
   transition: stroke 220ms ease;
 }
 
-/* Grammar: operations above in display type, dimensions below in mono. */
+.net-svg .junction path {
+  stroke: var(--wire);
+  stroke-width: 2;
+  transition: stroke 220ms ease;
+}
+
+/* Grammar: operations above in sans, dimensions below in mono. */
 .net-op {
   fill: var(--ink);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 600;
 }
+
+/* The tensors of a part that holds several (Q, K, V), each named over its own slab, a step under the op. */
+.net-tensor { fill: var(--muted); font: 600 10px var(--font-ui); }
+
+/* Inspector steps on the diagram: a numbered box before every op label and under every ⊕; a branch's main run gets a hairline over its op labels and, where it fits, its title above. */
+.net-section-title { fill: var(--muted); font: 500 11px var(--font-ui); }
+.net-section-rule { stroke: var(--field-edge); stroke-width: 1; }
+.net-step rect { fill: var(--paper); stroke: var(--field-edge); stroke-width: 1; }
+.net-step text { fill: var(--muted); font: 600 10px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
+/* The step the token is at, in the current block's --now overlay: it moves on with the token. */
+.net-flow .net-step rect { stroke: var(--now-line); stroke-width: var(--now-stroke); }
+.net-flow .net-step text { fill: var(--now-line); }
 
 .net-cap {
   fill: var(--muted);
@@ -1095,75 +836,128 @@ tfoot th {
   font-size: 10.5px;
 }
 
-.net-cap.routed {
-  fill: var(--line);
+.net-cap .dtype {
+  font-weight: 600;
 }
-.net-cap.dtype {
-  font-weight: 700;
+.net-cap .int64 {
+  fill: var(--ink);
 }
-.net-cap.int64 {
-  fill: var(--dtype-int64);
+.net-cap .bf16 {
+  fill: var(--bf16-text);
 }
-.net-cap.bf16 {
-  fill: var(--dtype-bf16);
+.net-cap .mxfp4 {
+  fill: var(--mxfp4-text);
 }
-.net-cap.mxfp4 {
-  fill: var(--dtype-mxfp4);
+.net-cap .mxfp8 {
+  fill: var(--mxfp8-text);
 }
-/* Tensor type picked in the sidebar: the dtype caption of every tensor stored in it. */
-.net-cap.picked {
-  fill: var(--fail);
+.net-cap .nvfp4 {
+  fill: var(--nvfp4-text);
 }
-
 .net-bracket {
   stroke: var(--field-edge);
   stroke-width: 1;
-  transition: stroke 220ms ease, stroke-width 220ms ease;
 }
 
 .net-pointer {
   fill: transparent;
-  transition: fill 220ms ease;
 }
+
 .net-label {
   fill: var(--ink);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 18px;
   font-weight: 600;
-  transition: fill 220ms ease;
 }
 
 .net-sublabel {
   fill: var(--muted);
-  font-family: var(--font-display);
+  font-family: var(--font-ui);
   font-size: 11px;
   font-weight: 600;
-  transition: fill 220ms ease;
 }
-.net-sublabel.sliding,
-.net-op.sliding { fill: var(--sliding); }
+.net-sublabel.sliding { fill: var(--sliding-text); }
 
-.net-bar.sliding { fill: var(--sliding); opacity: 0.85; }
-.net-bar.full { fill: var(--full); opacity: 0.75; }
-.net-bar.end { fill: var(--bf16); opacity: 0.75; }
-.net-bar-sep { stroke: var(--paper); stroke-width: 1.5; }
-.net-bar-sep.block-sep { stroke: var(--ink); stroke-width: 2; }
-.net-cap.net-tape-label { fill: var(--paper); font-weight: 600; pointer-events: none; }
-.net-mask-bg { fill: var(--field); stroke: var(--hairline); }
+.net-mem.bf16, .net-tape-size.bf16, .memory-bar-size.bf16, .memory-seg.bf16, .memory-swatch.bf16 { --seg: var(--bf16); }
+.net-mem.mxfp8, .net-tape-size.mxfp8, .memory-bar-size.mxfp8, .memory-seg.mxfp8, .memory-swatch.mxfp8 { --seg: var(--mxfp8); }
+.net-mem.mxfp4, .net-tape-size.mxfp4, .memory-bar-size.mxfp4, .memory-seg.mxfp4, .memory-swatch.mxfp4 { --seg: var(--mxfp4); }
+.net-mem.nvfp4, .net-tape-size.nvfp4, .memory-bar-size.nvfp4, .memory-seg.nvfp4, .memory-swatch.nvfp4 { --seg: var(--nvfp4); }
+.net-mem.sliding, .net-tape-size.sliding, .memory-bar-size.sliding, .memory-seg.sliding, .memory-swatch.sliding { --seg: var(--sliding); }
+.net-mem.full, .net-tape-size.full, .memory-bar-size.full, .memory-seg.full, .memory-swatch.full { --seg: var(--full); }
+.net-mem.bf16.alt, .net-tape-size.bf16.alt, .memory-bar-size.bf16.alt, .memory-seg.bf16.alt, .memory-swatch.bf16.alt { --seg: var(--bf16-alt); }
+.net-mem.mxfp8.alt, .net-tape-size.mxfp8.alt, .memory-bar-size.mxfp8.alt, .memory-seg.mxfp8.alt, .memory-swatch.mxfp8.alt { --seg: var(--mxfp8-alt); }
+.net-mem.mxfp4.alt, .net-tape-size.mxfp4.alt, .memory-bar-size.mxfp4.alt, .memory-seg.mxfp4.alt, .memory-swatch.mxfp4.alt { --seg: var(--mxfp4-alt); }
+.net-mem.nvfp4.alt, .net-tape-size.nvfp4.alt, .memory-bar-size.nvfp4.alt, .memory-seg.nvfp4.alt, .memory-swatch.nvfp4.alt { --seg: var(--nvfp4-alt); }
+.net-mem.sliding.alt, .net-tape-size.sliding.alt, .memory-bar-size.sliding.alt, .memory-seg.sliding.alt, .memory-swatch.sliding.alt { --seg: var(--sliding-alt); }
+.net-mem { fill: var(--seg); }
+.memory-seg, .memory-swatch { background: var(--seg); }
+/* Idle experts: stored, but skipped by this token; their own hue at a receding lightness, solid so it reads the same on either canvas. */
+.net-mem.idle { fill: oklch(from var(--seg) var(--idle-l) calc(c * var(--idle-c)) h); }
+.memory-seg.idle, .memory-swatch.idle { background: oklch(from var(--seg) var(--idle-l) calc(c * var(--idle-c)) h); }
+/* A struck-out dtype (chip legend) keeps its shapes and loses its fill: diagram parts and memory segments on both strips
+   become a 1.5 px outline in their own colour, at full strength, captions untouched, so the shape still reads. */
+.net-part.out .face { fill: none; stroke: var(--sf); stroke-width: 1.5; }
+.net-mem.out { fill: none; stroke: var(--seg); stroke-width: 1.5; }
+.memory-seg.out { background: transparent; box-shadow: inset 0 0 0 1.5px var(--seg); }
+/* A memory row (Network over the diagram, Layer under it): head, weights bar, KV segment, 12 px apart (the tape's KV_GAP).
+   Every row takes its columns from the panel's --mem-w / --mem-kv (the model's weights and KV cache ∝ bytes), so the rows'
+   bars and KV segments share one width and one place; the head is 7 ch wide, the length of `Network`. */
+.memory-map { display: grid; grid-template-columns: 7ch minmax(0, var(--mem-w)) minmax(4px, var(--mem-kv)); align-items: center; column-gap: 12px; font: 600 var(--type-body)/1.2 var(--font-mono); }
+.memory-map-head { white-space: nowrap; }
+.memory-bar { position: relative; display: flex; gap: 1px; height: 18px; cursor: crosshair; }
+.memory-seg { flex-basis: 0; flex-shrink: 1; min-width: 4px; border-radius: 0; }
+.memory-swatch { width: 10px; height: 10px; border-radius: 2px; }
+.net-mem-hit { fill: transparent; cursor: crosshair; }
+/* A group's kept size on its memory bar, and the model's on the memory map: plain caption type with no halo,
+   near-white over a dark segment, near-black over a light one, whichever the segment under its centre needs. */
+.net-tape-size, .memory-bar-size { --under: var(--seg); }
+.net-tape-size { fill: oklch(from var(--under) calc(0.2 + 0.78 * clamp(0, (0.64 - l) * 1000, 1)) 0 0); font: 500 10.5px var(--font-mono); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
+.memory-bar-size { position: absolute; inset: 0; display: grid; place-items: center; color: oklch(from var(--under) calc(0.2 + 0.78 * clamp(0, (0.64 - l) * 1000, 1)) 0 0); font: 500 11px/1 var(--font-mono); white-space: nowrap; pointer-events: none; }
+.net-tape-size.idle, .memory-bar-size.idle { --under: oklch(from var(--seg) var(--idle-l) calc(c * var(--idle-c)) h); }
+.net-tape-size.out { fill: var(--ink); }
+.memory-bar-size.out { color: var(--ink); }
+.memory-kv { position: relative; height: 18px; }
+/* The export's tape row label, left of its first bar: the memory row head's type, in SVG. */
+.net-tape-head { fill: var(--ink); font: 600 var(--type-body)/1 var(--font-mono); text-anchor: start; dominant-baseline: central; }
+.memory-lens { position: fixed; z-index: 20; padding: 8px; background: var(--field); border: 1px solid var(--hairline); border-radius: 4px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); pointer-events: none; font-size: var(--type-meta); }
+.memory-lens-head { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-weight: 600; }
+.memory-lens-strip { display: block; }
+.memory-lens-cursor { stroke: var(--now-line); stroke-width: var(--now-stroke); }
+.memory-lens-detail { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); }
+.memory-lens-dtype { font-family: var(--font-mono); }
+.memory-lens-dtype.bf16 { color: var(--bf16-text); }
+.memory-lens-dtype.mxfp4 { color: var(--mxfp4-text); }
+.memory-lens-dtype.mxfp8 { color: var(--mxfp8-text); }
+.memory-lens-dtype.nvfp4 { color: var(--nvfp4-text); }
+.memory-lens-share { margin-left: auto; }
+/* Block charts in the inspector cards: the attention mask and the expert grid; vector strips' bars (bf16 activations, dashed ±rms guides). */
+.chart-figure { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 4px; }
+.chart-figure figcaption { font-size: var(--type-micro); color: var(--muted); }
+.chart-svg { display: block; overflow: visible; }
+.net-mask-bg { fill: var(--field); stroke: var(--frame); }
 .net-mask.sliding .net-mask-on { fill: var(--sliding); }
+.net-mask.sparse .net-mask-on { fill: var(--sliding); }
 .net-mask.full .net-mask-on { fill: var(--full); opacity: 0.8; }
+.net-norm-bar { fill: var(--bf16); }
+.net-norm-guide { stroke: var(--muted); stroke-width: 0.75; stroke-dasharray: 2 2; }
+/* GQA strips: every other K/V group shaded, thin dividers between heads (input) or groups (output). */
+.strip-band { fill: var(--bf16); fill-opacity: 0.14; }
+.strip-tick { stroke: var(--frame); stroke-width: 0.5; }
 .net-mask-sink { fill: var(--muted); }
-.net-expert { fill: var(--track); }
-.net-expert.pad { fill: var(--paper); }
+.net-expert { fill: var(--cell); }
+.net-expert.pad { fill: none; }
 .net-expert.on { fill: var(--line); }
-.net-mask-scan { fill: var(--accent); opacity: 0.9; pointer-events: none; }
-.net-expert-ring { fill: none; stroke: var(--accent); stroke-width: 1; pointer-events: none; }
 
 /* config.json: the file as written; hover a key for its remark */
 .cfg {
   font: var(--type-code)/1.6 var(--font-mono);
   color: var(--muted);
 }
+
+/* config.json over the page: a modal sheet on the canvas colour, the page dimmed behind it. */
+.config-dialog { width: min(960px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 20px 24px; border: 1px solid var(--hairline); border-radius: 4px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 32px rgb(0 0 0 / 0.35); overflow: auto; }
+.config-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
+.config-dialog-close { position: sticky; top: 0; float: right; z-index: 1; width: 32px; background: var(--paper); }
 
 .cfg-line {
   white-space: pre;
@@ -1182,7 +976,7 @@ tfoot th {
 }
 
 .cfg-key { color: var(--ink); }
-.cfg-str { color: var(--mxfp4); }
+.cfg-str { color: var(--mxfp4-text); }
 .cfg-lit { color: var(--line); }
 
 .cfg-line.diff {
@@ -1219,9 +1013,11 @@ tfoot th {
   outline: none;
 }
 
-.net-group.clickable:hover .net-bracket {
-  stroke: var(--ink);
-  stroke-width: 1.75;
+/* The selected block: a wide --line selection around the whole block (frame from its label down past its captions,
+   bracket, pointer, label). The token's dynamics stay inside it (.net-flow). */
+.net-group.selected .net-bg {
+  stroke: var(--line);
+  stroke-width: 2;
 }
 
 .net-group.selected .net-bracket {
@@ -1242,46 +1038,306 @@ tfoot th {
   stroke-width: 3;
 }
 
-.net-group.now .net-group-stream {
-  stroke: var(--now);
+/* The token's overlay copies let clicks through to the parts underneath, which name their inspector step. */
+.net-flow { pointer-events: none; }
+
+/* The token's path through the current block: a --now copy that NetworkView lights one beat at a time (a part's outline, then the whole arrow on from it, then the next part), holding when done before the next block. Every --now line is one thin width, `--now-stroke`. */
+.net-flow .net-group-stream,
+.net-flow .net-wire {
+  stroke: var(--now-line);
+  stroke-width: var(--now-stroke);
 }
 
-.net-group.now .net-label,
-.net-group.now .net-sublabel {
-  fill: var(--now);
+.net-flow .net-tap {
+  fill: var(--now-line);
 }
 
-.net-group.now .net-bracket {
-  stroke: var(--now);
-  stroke-width: 2;
+.net-flow .junction circle,
+.net-flow .junction path {
+  stroke: var(--now-line);
+  stroke-width: var(--now-stroke);
 }
 
-.net-group.now .net-pointer {
-  fill: var(--now);
-}
-.net-group.now .net-wire,
-.net-group.now .net-connector {
-  stroke: var(--now);
+.net-flow .slab .face {
+  fill: none;
+  stroke: var(--now-line);
+  stroke-width: var(--now-stroke);
 }
 
-.net-group.now .net-tap {
-  fill: var(--now);
+.net-flow .slab-elide { display: none; }
+
+/* Synchronized Layer Inspector under Network architecture diagram */
+
+.network-layer-inspector {
+  margin-top: 20px;
+  border-top: 1px solid var(--hairline);
+  padding-top: 16px;
 }
 
-.net-group.now .junction circle {
-  stroke: var(--now);
-  fill: var(--now-wash);
+/* A step's formula over its code: KaTeX, left-aligned, in ink; a long one scrolls sideways. */
+.stage-math {
+  margin: 0 0 8px;
+  color: var(--ink);
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
-.net-group.now .junction path {
-  stroke: var(--now);
+.stage-math .katex-display {
+  margin: 0;
+  text-align: left;
 }
 
-.net-group.now .slab .face.front {
-  stroke-width: 1.4;
-  filter: brightness(1.15);
-  transition: filter 220ms ease, stroke-width 220ms ease;
+.stage-math .katex-display > .katex {
+  text-align: left;
+  font-size: 1.1em;
 }
+
+/* A step's computation: code over the checkpoint's tensor names, one line per row. */
+.stage-code {
+  display: grid;
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  background: var(--paper);
+  border: 1px solid var(--hairline);
+  border-radius: 2px;
+  font: var(--type-meta)/1.6 var(--font-mono);
+  overflow-x: auto;
+}
+
+.stage-code code {
+  font: inherit;
+  color: var(--ink);
+  white-space: pre;
+}
+
+/* A step's tensors per token: the token's chip, an arrow, a strip per input, an arrow, a strip per output; each row a subgrid, so the columns line up. */
+.stage-io { display: grid; gap: 4px 12px; margin: 4px 0 2px; padding: 0; list-style: none; }
+.stage-io-row { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+/* Over each column, the tensor as the step's code names it (a .var-label): the variable, and under it its shape and type; each wraps within the column. The Embed and Output cards' heads too. */
+.stage-io-head { align-items: end; }
+.var-label.io-head { display: flex; flex-direction: column; min-width: 0; overflow-wrap: break-word; }
+.io-note { margin: 0 0 10px; font-size: var(--type-micro); color: var(--muted); }
+/* A row's token position, 0 to T−1, as it indexes the tensors' first axis. */
+.io-pos { font-size: var(--type-micro); color: var(--muted); text-align: right; }
+/* A step's weights: one chart per tensor, as many side by side as fit; each a few labelled rows of strips. */
+.weight-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px 16px; margin: 4px 0 10px; }
+.weight-chart { min-width: 0; }
+.weight-chart .var-label { overflow-wrap: anywhere; }
+.weight-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 8px; align-items: center; margin: 0; padding: 0; list-style: none; }
+.weight-rows > li { display: contents; }
+.weight-rows .embed-bars { height: 24px; }
+.weight-row-label { font-size: var(--type-micro); color: var(--muted); }
+
+.io-arrow {
+  color: var(--muted);
+  font-size: var(--type-body);
+}
+
+.layer-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.inspector-card {
+  background: var(--field);
+  border: 1px solid var(--hairline);
+  padding: 12px 14px;
+  border-radius: 2px;
+}
+
+.card-heading {
+  font: 600 var(--type-body)/1.2 var(--font-ui);
+  margin: 0 0 6px 0;
+  color: var(--ink);
+}
+
+.card-title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+
+/* A decoder layer as numbered steps in execution order. */
+.layer-stages {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.layer-stage {
+  position: relative;
+}
+
+.layer-stage > :last-child {
+  margin-bottom: 0;
+}
+
+.stage-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stage-title .card-heading {
+  margin: 0;
+}
+
+.stage-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border: 1px solid var(--field-edge);
+  border-radius: 2px;
+  background: var(--paper);
+  font: 600 var(--type-micro)/1 var(--font-mono);
+  color: var(--muted);
+}
+
+.attn-tag {
+  font-size: var(--type-micro);
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+
+.attn-tag.moe,
+.attn-tag.norm {
+  background: color-mix(in srgb, var(--line) 14%, transparent);
+  color: var(--line);
+}
+
+.expert-route-table,
+.formula-vars {
+  border-collapse: collapse;
+  font-size: var(--type-meta);
+}
+
+.expert-route-table th,
+.formula-vars th {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: var(--type-micro);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.expert-route-table th.num,
+.formula-vars th.num {
+  text-align: right;
+}
+
+/* The first column is a row index (#, step): narrow; the rest share the width equally. */
+.expert-route-table th:first-child { width: 8%; }
+
+.expert-route-table td,
+.formula-vars td {
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.expert-route-table tr:last-child td,
+.formula-vars tr:last-child td {
+  border-bottom: none;
+}
+
+/* The "Computation" caption as a toggle: the caption's look on a bare button, a chevron that turns down while the formula and its symbols show under the code. */
+.inspector-label.formula-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+.formula-toggle::before { content: '▶'; display: inline-block; font-size: 0.85em; line-height: 1; color: var(--ink); }
+.formula-toggle[aria-expanded='true']::before { transform: rotate(90deg); }
+.formula-toggle:hover { color: var(--ink); }
+.formula-toggle:focus-visible { outline: 1px solid var(--line); outline-offset: 2px; }
+@media (prefers-reduced-motion: no-preference) {
+  .formula-toggle::before { transition: transform 120ms ease; }
+}
+
+/* A step's symbols after its formula: symbol and domain typeset by KaTeX at body size; column shares fit the widest symbol, domain and code name across steps, the meaning takes the rest. */
+.formula-vars { margin: 0 0 10px; }
+.formula-vars .katex { font-size: 1em; }
+.formula-vars th:nth-child(1) { width: 9%; }
+.formula-vars th:nth-child(2) { width: 17%; }
+.formula-vars th:nth-child(3) { width: 26%; }
+.formula-vars th:nth-child(4),
+.formula-vars th:nth-child(5) { width: 8%; }
+
+.expert-grid-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 10px;
+}
+
+/* Caption over a row of cells or the routed-experts table. */
+.inspector-label {
+  display: block;
+  margin: 0 0 4px;
+  font-size: var(--type-micro);
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Input introspection: the prompt, its tokens and the embedding rows they select. */
+.prompt-input { width: 100%; padding: 6px 8px; border: 1px solid var(--field-edge); border-radius: 2px; background: var(--paper); color: var(--ink); resize: vertical; }
+.prompt-input:focus { outline: none; border-color: var(--line); box-shadow: 0 0 0 1px var(--line); }
+/* The Tokenize card's one row: prompt box → its token chips (wrapping within their column), both one height so their edges line up. Each side spans the label row and the content row (subgrid), so the arrow sits on the content row. */
+.prompt-row { display: grid; grid-template-columns: minmax(220px, 2fr) auto minmax(0, 3fr); column-gap: 12px; align-items: start; }
+.prompt-row > div { grid-row: span 2; display: grid; grid-template-rows: subgrid; }
+.prompt-row > .input-arrow { grid-area: 2 / 2; }
+/* The arrow from a token's left-hand form to its right-hand one (prompt → tokens, chip → vector), centred on the chip height. */
+.input-arrow { display: flex; align-items: center; height: var(--token-chip-h); }
+.prompt-row .prompt-input { min-height: var(--token-chip-h); padding: 10px 8px; line-height: 18px; }
+/* The fixed prompt: the field's box, as plain text. */
+.prompt-text { margin: 0; white-space: pre-wrap; }
+/* A variable's label (prompt, tokens): its name as written in code, lower-case mono, then its type quieter. */
+.var-label { display: block; margin: 0 0 4px; font: var(--type-micro)/1.45 var(--font-mono); color: var(--ink); }
+.prompt-row .token-chips { margin: 0; }
+/* A metered chip (Tokenize card, vector rows): border 2 + padding 4 + text 18 + id 16 = --token-chip-h. */
+.token-chip.metered { position: relative; height: var(--token-chip-h); justify-content: center; }
+.token-chip.metered .token-text { line-height: 18px; }
+.token-chip.metered .token-id { line-height: 16px; }
+/* Where a chip's id sits in 0 … max id: a 2px track along the chip's bottom edge, filled up to id / max. */
+.token-meter { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--track); }
+.token-meter > span { display: block; height: 100%; min-width: 1px; background: var(--line); }
+.token-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 10px; padding: 0; list-style: none; }
+.token-chip { display: inline-flex; flex-direction: column; align-items: center; padding: 2px 6px; border: 1px solid var(--hairline); border-radius: 2px; background: var(--paper); }
+.token-chip.control { border-color: var(--line); background: color-mix(in srgb, var(--line) 12%, transparent); }
+.token-text { color: var(--ink); white-space: pre; }
+.token-id { color: var(--muted); font-size: var(--type-micro); }
+.embed-zero { stroke: var(--hairline); }
+/* Embed / Output vectors: one row per token, its chip in a shared first column, an arrow, its bars filling the rest at the chip's height. */
+.embed-vectors { display: grid; grid-template-columns: max-content auto minmax(0, 1fr); gap: 4px 12px; margin: 4px 0 10px; padding: 0; list-style: none; }
+.embed-vector { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
+.embed-bars { display: block; width: 100%; height: var(--token-chip-h); }
+/* A tensor's shape and dtype, set into a label or over a column: mono, lower case, quieter than the data it names. */
+.tensor-sig { font: var(--type-micro)/1.45 var(--font-mono); color: var(--muted); text-transform: none; letter-spacing: 0; }
+.embed-head { align-items: start; }
+.embed-head > :first-child { align-items: center; }
+.embed-head > :last-child { grid-column: 3; }
+/* Under the pointer: a cursor at the dim, and its value in a label just above the strip. */
+.embed-strip { position: relative; }
+.embed-cursor { stroke: var(--ink); stroke-width: 1; }
+.embed-readout { position: absolute; bottom: calc(100% + 2px); transform: translateX(-50%); padding: 1px 6px; border: 1px solid var(--hairline); border-radius: 2px; background: var(--paper); color: var(--ink); font-size: var(--type-micro); white-space: nowrap; pointer-events: none; z-index: 1; }
+
 
 /* Narrow screens: sidebar stacks above the main area */
 
@@ -1296,13 +1352,63 @@ tfoot th {
   .topbar {
     padding: 6px 16px;
     gap: 4px 12px;
+    flex-wrap: wrap;
+  }
+
+  .logo {
+    margin: 0 -4px 0 -8px; /* 8px clear on both sides: 16px padding, 12px gap */
+  }
+
+  .topbar-facts {
+    flex-wrap: wrap;
+    overflow-x: visible;
   }
 
   .sidebar {
+    overflow: visible;
+  }
+
+  .sidebar-inner {
+    width: auto;
+    height: auto;
     border-right: 0;
     border-bottom: 1px solid var(--hairline);
     padding: 16px;
     overflow: visible;
+  }
+
+  /* Stacked: nothing to slide sideways, the panel just goes. */
+  .app.sidebar-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .app.sidebar-collapsed .sidebar-inner {
+    display: none;
+  }
+
+  .app.sidebar-collapsed .sidebar {
+    height: 44px;
+    border-right: 0;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .sidebar-toggle {
+    top: 16px;
+    right: 16px;
+  }
+
+  .app.sidebar-collapsed .sidebar-toggle {
+    top: 8px;
+    right: 16px;
+  }
+
+  /* Stacked, the panel collapses upward: the arrow points up to collapse and down to expand. */
+  .sidebar-toggle .button-icon {
+    transform: rotate(90deg);
+  }
+
+  .sidebar-toggle[aria-expanded='false'] .button-icon {
+    transform: rotate(-90deg);
   }
 
   .main {
@@ -1310,26 +1416,8 @@ tfoot th {
     overflow: visible;
   }
 
-  .tabs {
-    gap: 4px;
-  }
-
-  .tab-key {
-    display: none;
-  }
-
-  /* Tables and the block diagram keep their natural width and scroll sideways. */
-  .table-wrap table {
-    min-width: 560px;
-  }
-
-  td.mono {
-    word-break: normal;
-    white-space: nowrap;
-  }
-
-  .block-svg {
-    width: 640px;
-    max-width: none;
+  /* Too narrow for a fixed grid: columns size to their content. */
+  table {
+    table-layout: auto;
   }
 }

@@ -1,6 +1,7 @@
 import type { GptOssConfig } from './config'
-import { kvCacheBytes, layerKvCacheBytes } from './kvcache'
+import { BATCHED_TOKENS, defaultKvDtype, kvCacheBytes, layerKvCache } from './kvcache'
 import { formatBytes, layerMemory } from './params'
+import { quantSummary, quantText } from './quant'
 
 export interface ConfigNote {
   /** Hover remark for the key, with numbers derived from this model's config. */
@@ -39,7 +40,7 @@ export const CONFIG_NOTES: Record<string, ConfigNote> = {
     },
   },
   max_position_embeddings: {
-    note: (c) => `Longest context: ${n(c.max_position_embeddings)} tokens, with a ${formatBytes(kvCacheBytes(c, c.max_position_embeddings))} KV cache per sequence`,
+    note: (c) => `Longest context: ${n(c.max_position_embeddings)} tokens, with a ${formatBytes(kvCacheBytes(c, c.max_position_embeddings, { dtype: defaultKvDtype(c) }))} KV cache per sequence`,
   },
   model_type: { note: () => 'Transformers model family' },
   num_attention_heads: {
@@ -50,7 +51,7 @@ export const CONFIG_NOTES: Record<string, ConfigNote> = {
   },
   num_hidden_layers: { note: (c) => `Decoder blocks, ${formatBytes(layerMemory(c).bytes)} of weights each` },
   num_key_value_heads: {
-    note: (c) => `KV heads per block: the cache grows ${formatBytes(layerKvCacheBytes(c, 'full_attention', 1))} per token per full layer`,
+    note: (c) => `KV heads per block: the cache grows ${formatBytes(layerKvCache(c, 'full_attention', 1, { dtype: defaultKvDtype(c) }).bytes)} per token per full layer`,
   },
   num_local_experts: {
     note: (c) => {
@@ -61,9 +62,15 @@ export const CONFIG_NOTES: Record<string, ConfigNote> = {
   },
   output_router_logits: { note: () => 'Return router logits for the auxiliary loss', training: true },
   pad_token_id: { note: () => 'Token id used for padding' },
-  quantization_config: { note: () => 'Experts in MXFP4: 4-bit values with one 8-bit scale per 32, 4.25 bits/param' },
-  'quantization_config.modules_to_not_convert': { note: () => 'Stay bf16: attention, router, embedding, lm_head' },
-  'quantization_config.quant_method': { note: () => 'Storage format of the expert weights' },
+  quantization_config: { note: (c) => quantText(quantSummary(c)) },
+  'quantization_config.ignored_layers': { note: () => 'Not quantized: routers, embedding, output, vision tower' },
+  'quantization_config.modules_to_not_convert': { note: () => 'Stay bf16: attention, router, embedding, output' },
+  'quantization_config.moe_quant_algo': { note: () => 'Storage format of the routed experts: NVFP4, 4-bit values with one 8-bit scale per 16' },
+  'quantization_config.quant_method': {
+    note: (c) => c.quantization_config.quant_method === 'mxfp8'
+      ? 'Storage format of the linear weights: MXFP8, 8-bit values with one 8-bit scale per 32'
+      : 'Storage format of the expert weights',
+  },
   rms_norm_eps: { note: () => 'Added under the square root in every RMSNorm' },
   rope_scaling: {
     note: (c) => `YaRN: RoPE trained on ${n(c.rope_scaling.original_max_position_embeddings)} positions, stretched to ${n(c.max_position_embeddings)}`,
@@ -77,13 +84,13 @@ export const CONFIG_NOTES: Record<string, ConfigNote> = {
   rope_theta: { note: () => 'RoPE base: sets the slowest rotation frequency' },
   router_aux_loss_coef: { note: () => 'Weight of the load-balancing loss', training: true },
   sliding_window: {
-    note: (c) => `Tokens a sliding layer sees; its KV cache stops at ${formatBytes(layerKvCacheBytes(c, 'sliding_attention', c.max_position_embeddings))}`,
+    note: (c) => `Tokens a sliding layer attends to; vLLM holds ${formatBytes(layerKvCache(c, 'sliding_attention', c.max_position_embeddings, { dtype: defaultKvDtype(c) }).bytes)} of its KV cache per sequence: the window plus one ${n(BATCHED_TOKENS)}-token batch`,
   },
   swiglu_limit: { note: (c) => `Clamp before SwiGLU: gate ≤ ${c.swiglu_limit}, linear in [−${c.swiglu_limit}, ${c.swiglu_limit}]` },
   tie_word_embeddings: {
-    note: (c) => (c.tie_word_embeddings ? 'lm_head reuses the embedding table' : `lm_head is its own ${formatBytes(c.vocab_size * c.hidden_size * 2)} matrix`),
+    note: (c) => (c.tie_word_embeddings ? 'Output reuses the embedding table' : `Output is its own ${formatBytes(c.vocab_size * c.hidden_size * 2)} matrix`),
   },
   transformers_version: { note: () => 'Transformers version that wrote the file' },
   use_cache: { note: () => 'Generation keeps a KV cache' },
-  vocab_size: { note: (c) => `Tokens: embedding rows and lm_head outputs, ${formatBytes(c.vocab_size * c.hidden_size * 2)} each in bf16` },
+  vocab_size: { note: (c) => `Tokens: embedding rows and output rows, ${formatBytes(c.vocab_size * c.hidden_size * 2)} each in bf16` },
 }

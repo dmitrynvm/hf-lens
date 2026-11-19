@@ -1,5 +1,5 @@
-import type { GptOssConfig } from './config'
-import { mxfp4Bytes, type Dtype } from './params'
+import { isMiniMax, type GptOssConfig } from './config'
+import { DTYPES, weightBytes, type Dtype } from './params'
 import { weightDtype } from './quant'
 
 export interface TensorSpec {
@@ -21,6 +21,50 @@ export function layerTensors(c: GptOssConfig, i: number): TensorSpec[] {
   const attn = weightDtype(c, 'attention')
   const router = weightDtype(c, 'router')
   const experts = weightDtype(c, 'experts')
+  if (isMiniMax(c)) {
+    const q = c.num_attention_heads * c.head_dim
+    const kv = c.num_key_value_heads * c.head_dim
+    const dH = c.head_dim
+    const nI = c.index_n_heads ?? 0
+    const dI = c.index_head_dim ?? 0
+    const out: TensorSpec[] = [
+      t('input_layernorm.weight', [H], 'norm'),
+      t('self_attn.q_proj.weight', [q, H], 'attention', attn),
+      t('self_attn.k_proj.weight', [kv, H], 'attention', attn),
+      t('self_attn.v_proj.weight', [kv, H], 'attention', attn),
+      t('self_attn.o_proj.weight', [H, q], 'attention', attn),
+      t('self_attn.index_q_proj.weight', [nI * dI, H], 'attention', attn),
+      t('self_attn.index_k_proj.weight', [dI, H], 'attention', attn),
+      t('self_attn.q_norm.weight', [dH], 'norm'),
+      t('self_attn.k_norm.weight', [dH], 'norm'),
+      t('self_attn.index_q_norm.weight', [dI], 'norm'),
+      t('self_attn.index_k_norm.weight', [dI], 'norm'),
+      t('post_attention_layernorm.weight', [H], 'norm'),
+    ]
+    if (i < (c.first_k_dense_replace ?? 0)) {
+      const D = c.dense_intermediate_size ?? I
+      const dense = weightDtype(c, 'dense_mlp')
+      out.push(
+        t('mlp.gate_proj.weight', [D, H], 'experts', dense),
+        t('mlp.up_proj.weight', [D, H], 'experts', dense),
+        t('mlp.down_proj.weight', [H, D], 'experts', dense),
+      )
+      return out
+    }
+    const S = c.shared_intermediate_size ?? I
+    const shared = weightDtype(c, 'shared_experts')
+    out.push(
+      t('block_sparse_moe.gate.weight', [E, H], 'router', router),
+      t('block_sparse_moe.e_score_correction_bias', [E], 'router'),
+      t('block_sparse_moe.experts.w1', [E, I, H], 'experts', experts),
+      t('block_sparse_moe.experts.w3', [E, I, H], 'experts', experts),
+      t('block_sparse_moe.experts.w2', [E, H, I], 'experts', experts),
+      t('block_sparse_moe.shared_experts.gate_proj.weight', [S, H], 'experts', shared),
+      t('block_sparse_moe.shared_experts.up_proj.weight', [S, H], 'experts', shared),
+      t('block_sparse_moe.shared_experts.down_proj.weight', [H, S], 'experts', shared),
+    )
+    return out
+  }
   if (c.routed_expert_hidden_size !== undefined) {
     const out: TensorSpec[] = [t('input_layernorm.weight', [H], 'norm')]
     if (c.attn_res_block_size) {
@@ -130,7 +174,24 @@ export function globalTensors(c: GptOssConfig): TensorSpec[] {
   ]
 }
 
+/** State-dict module holding block `i`'s feed-forward: MiniMax names its MoE `block_sparse_moe`, everything else `mlp`. */
+export const ffnModule = (c: GptOssConfig, i: number) => (isMiniMax(c) && i >= (c.first_k_dense_replace ?? 0) ? 'block_sparse_moe' : 'mlp')
+
 /** Elements in the tensor. */
 export const tensorParams = (t: TensorSpec) => t.shape.reduce((a, b) => a * b, 1)
-/** Bytes on disk: bf16 2 B per element, MXFP4 4.25 bits (see `mxfp4Bytes`). */
-export const tensorBytes = (t: TensorSpec) => (t.dtype === 'mxfp4' ? mxfp4Bytes(tensorParams(t)) : tensorParams(t) * 2)
+/** Bytes on disk: the dtype's bytes per weight, block scales included (see `DTYPE_INFO`). */
+export const tensorBytes = (t: TensorSpec) => weightBytes(t.dtype, tensorParams(t))
+
+/** Weights stored as one dtype, summed over every tensor of the checkpoint. */
+export interface DtypeTotal { dtype: Dtype; params: number; bytes: number }
+
+/** Parameters and bytes on disk per storage dtype over the whole checkpoint, bf16 first; a dtype with no weights is left out. */
+export function dtypeTotals(c: GptOssConfig): DtypeTotal[] {
+  const all = [...globalTensors(c), ...Array.from({ length: c.num_hidden_layers }, (_, i) => layerTensors(c, i)).flat()]
+  return DTYPES
+    .map((dtype) => {
+      const own = all.filter((t) => t.dtype === dtype)
+      return { dtype, params: own.reduce((s, t) => s + tensorParams(t), 0), bytes: own.reduce((s, t) => s + tensorBytes(t), 0) }
+    })
+    .filter((t) => t.params > 0)
+}

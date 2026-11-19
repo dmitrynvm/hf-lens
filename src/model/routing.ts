@@ -1,5 +1,12 @@
 import type { GptOssConfig } from './config'
 
+/** 32-bit FNV-1a of `key`, as a seed. */
+export function hashSeed(key: string): number {
+  let h = 2166136261
+  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0
+  return h
+}
+
 export function mulberry32(seed: number): () => number {
   let a = seed >>> 0
   return () => {

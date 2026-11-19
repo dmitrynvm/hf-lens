@@ -30,7 +30,7 @@ function LayerStrip({ types }: { types: string[] }) {
   return (
     <span className="cfg-strip">
       {types.map((t, i) => (
-        <span key={i} className={`cfg-cell ${t === 'sliding_attention' || t === 'linear_attention' ? 'sliding' : 'full'}`}>
+        <span key={i} className={`cfg-cell ${t === 'sliding_attention' || t === 'linear_attention' || t === 'sparse_attention' ? 'sliding' : 'full'}`}>
           <title>{`L${i} · ${t}`}</title>
         </span>
       ))}
@@ -84,10 +84,14 @@ export function ConfigView({ model }: { model: ModelEntry }) {
     } else if (array !== null && text[i].trim().startsWith(']')) {
       array = null
     }
-    if (path === 'quantization_config.modules_to_not_convert' && !m && text[i].trim().startsWith('"')) {
+    if ((path === 'quantization_config.modules_to_not_convert' || path === 'quantization_config.ignored_layers') && !m && text[i].trim().startsWith('"')) {
       body = <>{body} <span className="dtype-tag bf16">bf16</span></>
     }
-    if (path === 'quantization_config.quant_method') body = <>{body} <span className="dtype-tag mxfp4">expert weights</span></>
+    if (path === 'quantization_config.quant_method') {
+      const mx8 = c.quantization_config.quant_method === 'mxfp8'
+      body = <>{body} <span className={`dtype-tag ${mx8 ? 'mxfp8' : 'mxfp4'}`}>{mx8 ? 'linear weights' : 'expert weights'}</span></>
+    }
+    if (path === 'quantization_config.moe_quant_algo') body = <>{body} <span className="dtype-tag nvfp4">routed experts</span></>
     const note = path ? CONFIG_NOTES[path] : undefined
     const mine = path ? at(json, path) : undefined
     const theirs = path ? at(other, path) : undefined

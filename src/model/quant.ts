@@ -1,11 +1,13 @@
 import type { GptOssConfig } from './config'
-import type { Dtype } from './params'
+import { DTYPE_INFO, DTYPES, type Dtype } from './params'
 
 /**
- * Which weights a checkpoint stores in MXFP4, read from its `quantization_config`. Two shapes are understood:
+ * Which weights a checkpoint stores quantized, read from its `quantization_config`. Three shapes are understood:
  * - transformers MXFP4 (gpt-oss): `quant_method: "mxfp4"` converts the MoE expert modules only, minus `modules_to_not_convert`;
  * - compressed-tensors (Kimi): a config group with `format: "mxfp4-pack-quantized"` quantizes every module its `targets`
- *   name (here the `Linear` class), minus the `ignore` list (`re:` regexes or exact names).
+ *   name (here the `Linear` class), minus the `ignore` list (`re:` regexes or exact names);
+ * - MiniMax: quant_method "mxfp8" stores every Linear in MXFP8 and, with moe_quant_algo "NVFP4", the routed experts in NVFP4,
+ *   minus ignored_layers (exact or dotted-suffix module paths).
  * Anything else stores every weight in bf16. Norms, biases, sinks and convolutions are never quantized.
  */
 export type WeightRole = 'embed' | 'attention' | 'router' | 'experts' | 'shared_experts' | 'dense_mlp' | 'lm_head'
@@ -22,14 +24,25 @@ const MODULES: Record<WeightRole, { name: string; linear: boolean }> = {
   lm_head: { name: 'lm_head', linear: true },
 }
 
-export const ROLE_LABELS: Record<WeightRole, string> = {
+/** MiniMax module path per role, matched against `ignored_layers` as an exact path or a dotted suffix. */
+const MINIMAX_MODULES: Record<WeightRole, string> = {
+  embed: 'model.embed_tokens',
+  attention: 'self_attn.q_proj',
+  router: 'block_sparse_moe.gate',
+  experts: 'block_sparse_moe.experts',
+  shared_experts: 'block_sparse_moe.shared_experts',
+  dense_mlp: 'mlp',
+  lm_head: 'lm_head',
+}
+
+const ROLE_LABELS: Record<WeightRole, string> = {
   embed: 'embedding',
   attention: 'attention',
   router: 'router',
   experts: 'routed experts',
   shared_experts: 'shared experts',
   dense_mlp: 'dense MLP',
-  lm_head: 'lm_head',
+  lm_head: 'output',
 }
 
 type Group = NonNullable<GptOssConfig['quantization_config']['config_groups']>[string]
@@ -53,6 +66,11 @@ const listed = (entries: readonly string[], name: string, cls: string) =>
 /** Storage dtype of a role's weight matrices, as `quantization_config` prescribes. */
 export function weightDtype(c: GptOssConfig, role: WeightRole): Dtype {
   const q = c.quantization_config
+  if (q.quant_method === 'mxfp8') {
+    const module = MINIMAX_MODULES[role]
+    if ((q.ignored_layers ?? []).some((e) => e === module || e.endsWith(`.${module}`))) return 'bf16'
+    return role === 'experts' && q.moe_quant_algo === 'NVFP4' ? 'nvfp4' : 'mxfp8'
+  }
   if (q.quant_method === 'mxfp4') {
     return role === 'experts' && !notConverted(q.modules_to_not_convert ?? [], 'model.layers.0.mlp.experts') ? 'mxfp4' : 'bf16'
   }
@@ -63,13 +81,14 @@ export function weightDtype(c: GptOssConfig, role: WeightRole): Dtype {
   return listed(g.targets ?? [], name, cls) && !listed(q.ignore ?? [], name, cls) ? 'mxfp4' : 'bf16'
 }
 
+/** Roles stored in one dtype, with that dtype's layout from the config (null for bf16). */
+export interface QuantGroup { dtype: Dtype; roles: WeightRole[]; scheme: string | null }
+
 export interface QuantSummary {
-  /** `quant_method` as written, e.g. `mxfp4` or `compressed-tensors`. */
+  /** `quant_method` as written, e.g. `mxfp4`, `compressed-tensors` or `mxfp8`. */
   method: string
-  /** MXFP4 layout from the config, e.g. `4-bit float, 8-bit scale / 32`; null when nothing is quantized. */
-  scheme: string | null
-  mxfp4: WeightRole[]
-  bf16: WeightRole[]
+  /** The model's roles by storage dtype: quantized dtypes first in `DTYPES` order, bf16 last; empty dtypes left out. */
+  groups: QuantGroup[]
   activations: string
   kvCache: string
 }
@@ -86,17 +105,21 @@ export function quantSummary(c: GptOssConfig): QuantSummary {
   roles.push('lm_head')
   const g = mxfp4Group(q)
   const w = g?.weights
-  const mxfp4 = roles.filter((r) => weightDtype(c, r) === 'mxfp4')
+  const scheme: Record<Dtype, string | null> = {
+    bf16: null,
+    mxfp8: `8-bit float, 8-bit scale / ${q.weight_block_size?.[1] ?? 32}`,
+    mxfp4: w
+      ? `${w.num_bits ?? 4}-bit ${w.type ?? 'float'}, ${w.scale_dtype === 'torch.uint8' ? '8-bit' : (w.scale_dtype ?? '8-bit')} scale / ${w.group_size ?? 32}`
+      : '4-bit float, 8-bit scale / 32',
+    nvfp4: `4-bit float, 8-bit scale / ${q.group_size ?? 16}`,
+  }
+  const order = [...DTYPES.filter((d) => d !== 'bf16'), 'bf16' as const]
   return {
     method: q.quant_method,
-    scheme: mxfp4.length === 0
-      ? null
-      : w
-        ? `${w.num_bits ?? 4}-bit ${w.type ?? 'float'}, ${w.scale_dtype === 'torch.uint8' ? '8-bit' : (w.scale_dtype ?? '8-bit')} scale / ${w.group_size ?? 32}`
-        : '4-bit float, 8-bit scale / 32',
-    mxfp4,
-    bf16: roles.filter((r) => !mxfp4.includes(r)),
-    activations: fmt(g?.input_activations),
+    groups: order
+      .map((dtype) => ({ dtype, roles: roles.filter((r) => weightDtype(c, r) === dtype), scheme: scheme[dtype] }))
+      .filter((x) => x.roles.length > 0),
+    activations: q.quant_method === 'mxfp8' ? `${q.activation_scheme ?? 'dynamic'}, per weight format` : fmt(g?.input_activations),
     kvCache: fmt(q.kv_cache_scheme),
   }
 }
@@ -104,7 +127,8 @@ export function quantSummary(c: GptOssConfig): QuantSummary {
 /** One line per storage dtype, as `quantization_config` assigns the model's weights. */
 export function quantText(s: QuantSummary): string {
   const roles = (rs: WeightRole[]) => rs.map((r) => ROLE_LABELS[r]).join(', ')
-  const mx = s.mxfp4.length ? `MXFP4 ${roles(s.mxfp4)} (${s.scheme})` : null
-  const bf = s.bf16.length ? `bf16 ${roles(s.bf16)}` : null
-  return [mx, bf, `activations ${s.activations}, KV cache ${s.kvCache}`].filter(Boolean).join(' / ')
+  return [
+    ...s.groups.map((g) => `${DTYPE_INFO[g.dtype].label} ${roles(g.roles)}${g.scheme ? ` (${g.scheme})` : ''}`),
+    `activations ${s.activations}, KV cache ${s.kvCache}`,
+  ].join(' / ')
 }

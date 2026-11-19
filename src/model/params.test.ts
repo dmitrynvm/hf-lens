@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GPT_OSS_120B, GPT_OSS_20B, KIMI_K3 } from './config'
+import { GPT_OSS_120B, GPT_OSS_20B, KIMI_K3, MINIMAX_M3_1_FLASH } from './config'
 import { attentionParams, expertParams, layerMemory, paramBreakdown, routerParams } from './params'
 import { simulateRouting } from './routing'
 
@@ -27,6 +27,15 @@ describe('paramBreakdown', () => {
     expect(b.activeExclEmbed).toBeLessThan(110e9)
     expect(layerMemory(KIMI_K3, 0).rows.find((r) => r.id === 'router')!.params).toBe(0)
     expect(layerMemory(KIMI_K3, 1).rows.find((r) => r.id === 'router')!.params).toBe(7168 * 896 + 896)
+  })
+
+  it('counts MiniMax-M3.1-Flash from its text decoder', () => {
+    const M = MINIMAX_M3_1_FLASH
+    const b = paramBreakdown(M)
+    expect(b.total).toBe(426_186_370_176)
+    expect(b.activeExclEmbed).toBe(24_745_077_888)
+    expect(b.bytes).toBe(248_279_423_232)
+    expect(layerMemory(M, 0).rows.find((r) => r.id === 'router')!.params).toBe(0)
   })
 
   it('computes per-module counts', () => {

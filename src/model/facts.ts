@@ -1,5 +1,6 @@
 import type { GptOssConfig } from './config'
-import { formatBytes, formatCount, type ParamBreakdown, type ParamRow } from './params'
+import { DTYPE_INFO, formatBytes, formatCount, type ParamBreakdown, type ParamRow } from './params'
+import { dtypeTotals } from './tensors'
 
 export interface HeaderFact {
   label: string
@@ -9,7 +10,7 @@ export interface HeaderFact {
 }
 
 const SHORT: Record<ParamRow['id'], string> = {
-  embed: 'embedding', attention: 'attention', router: 'router', experts: 'experts', norms: 'norms', lm_head: 'lm_head',
+  embed: 'embedding', attention: 'attention', router: 'router', experts: 'experts', norms: 'norms', lm_head: 'output',
 }
 
 /** The top bar's facts, each with a hover explanation derived from the config. */
@@ -19,10 +20,11 @@ export function headerFacts(c: GptOssConfig, b: ParamBreakdown): HeaderFact[] {
   const k = c.num_experts_per_tok
   const sliding = c.layer_types.filter((t) => t === 'sliding_attention').length
   const kda = c.layer_types.filter((t) => t === 'linear_attention').length
+  const sparse = c.layer_types.filter((t) => t === 'sparse_attention').length
   const row = (id: ParamRow['id']) => b.rows.find((r) => r.id === id)!
   const terms = (rows: ParamRow[], f: (r: ParamRow) => number) => rows.map((r) => `${SHORT[r.id]} ${formatCount(f(r))}`).join(' + ')
   const embed = row('embed')
-  const experts = row('experts')
+  const totals = dtypeTotals(c)
   const used = b.rows.filter((r) => r.active > 0)
   const rs = c.rope_scaling
   return [
@@ -41,9 +43,11 @@ export function headerFacts(c: GptOssConfig, b: ParamBreakdown): HeaderFact[] {
     {
       label: 'Layers',
       value: String(L),
-      title: kda > 0
-        ? `Decoder blocks (num_hidden_layers): ${kda} with KDA linear attention (3:1 ratio) and ${L - kda} with Gated Multi-Latent Attention (MLA).`
-        : `Decoder blocks (num_hidden_layers): ${sliding} with sliding attention, seeing the last ${c.sliding_window} tokens, alternating with ${L - sliding} with full attention, seeing all tokens.`,
+      title: sparse > 0
+        ? `Decoder blocks (num_hidden_layers): all ${sparse} with MiniMax sparse attention, each query reading its own block plus the ${(c.index_topk_blocks ?? 1) - 1} highest-scoring earlier ${c.index_block_size}-token blocks; the first ${c.first_k_dense_replace ?? 0} use a dense MLP, the rest MoE.`
+        : kda > 0
+          ? `Decoder blocks (num_hidden_layers): ${kda} with KDA linear attention (3:1 ratio) and ${L - kda} with Gated Multi-Latent Attention (MLA).`
+          : `Decoder blocks (num_hidden_layers): ${sliding} with sliding attention, seeing the last ${c.sliding_window} tokens, alternating with ${L - sliding} with full attention, seeing all tokens.`,
     },
     {
       label: 'Experts',
@@ -62,10 +66,7 @@ export function headerFacts(c: GptOssConfig, b: ParamBreakdown): HeaderFact[] {
     {
       label: 'Size',
       value: formatBytes(b.bytes),
-      title:
-        `Checkpoint on disk:\nexpert weights in MXFP4, 4.25 bits each (4-bit values + one 8-bit scale per 32; biases bf16): ${formatBytes(experts.bytes)}\n` +
-        `+ everything else in bf16, 2 bytes each: ${formatBytes(b.bytes - experts.bytes)}\n= ${formatBytes(b.bytes)}\n` +
-        `All in bf16 it would be ${formatBytes(b.total * 2)}.`,
+      title: `Checkpoint on disk:\n${totals.map((t) => `${DTYPE_INFO[t.dtype].label} weights, ${DTYPE_INFO[t.dtype].layout}: ${formatBytes(t.bytes)}`).join('\n+ ')}\n= ${formatBytes(b.bytes)}`,
     },
   ]
 }

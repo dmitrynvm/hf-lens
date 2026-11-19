@@ -1,31 +1,39 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AddModel } from './components/AddModel'
-import { AttentionPatterns } from './components/AttentionPatterns'
-import { BlockDetail } from './components/BlockDetail'
-import { ConfigView } from './components/ConfigView'
-import { LayerDetail, LayerRod } from './components/LayerStack'
-import { MainTabs } from './components/MainTabs'
-import { ModelSummary } from './components/ModelSummary'
-import { NetworkView } from './components/NetworkView'
+import { AddModelForm } from './components/AddModel'
+import { ConfigDialog } from './components/ConfigDialog'
+import { KvFields } from './components/KvFields'
+import { Icon } from './components/Icon'
+import { HoverTip } from './components/HoverTip'
+import { LayerDetail } from './components/LayerStack'
+import { Logo } from './components/Logo'
+import { NetworkView, type DiagramMode } from './components/NetworkView'
 import { TokenFlowControls } from './components/TokenFlowControls'
-import { TensorTypePicker } from './components/TensorTypePicker'
-import { DEFAULT_TENSOR_TYPE, tensorTypes } from './model/safetensors'
-import { advanceFlow, flowStatus, STEP_MS, STEP_MS_MAX, STEP_MS_MIN, type FlowState } from './flow'
+import { advanceFlow, seekFlow, stepMs, type FlowState } from './flow'
 import { BUILTIN_MODELS, DEFAULT_MODEL, findModel, type ModelEntry } from './model/config'
+import { contextStops, defaultKvDtype, KV_DTYPES, SEQ_STOPS, type KvDtype, type KvSetup } from './model/kvcache'
 import { loadCustomModels, saveCustomModels } from './model/hub'
 import { headerFacts } from './model/facts'
-import { isEnd, type End, type Target } from './model/network'
+import { flowSequence, groupForStep, isEnd, networkLayout, TOKENS, type End, type Target } from './model/network'
 import { paramBreakdown } from './model/params'
 import { simulateRouting } from './model/routing'
-import { isMainView, MAIN_VIEWS, type MainView } from './views'
+import { applyTheme, initialTheme, saveTheme, type Theme } from './theme'
 
 interface HashState {
   /** `ModelEntry.id` of a listed model. */
   model: string
-  view: MainView
+  /** config.json dialog open (`view=config`). */
+  config: boolean
   layer: number
-  /** Selected end of the network; `layer` stays the decoder layer the other tabs show. */
+  /** Selected end of the network; `layer` keeps the last decoder layer. */
   end: End | null
+  /** Architecture diagram mode (`mode=layer`); Network when missing or invalid. */
+  mode: DiagramMode
+  /** Tokens of context the KV cache is sized for (`ctx=`); null for the model's max_position_embeddings. */
+  ctx: number | null
+  /** KV cache element format (`kv=`); null for the model's default (`defaultKvDtype`). */
+  kvDtype: KvDtype | null
+  /** Sequences whose KV cache is held at once (`seqs=`); 1 when missing or not a stop. */
+  seqs: number
 }
 
 /**
@@ -36,30 +44,61 @@ function parseHash(models: readonly ModelEntry[]): HashState {
   const p = new URLSearchParams(location.hash.slice(1))
   const entry = findModel(models, p.get('model')) ?? findModel(models, DEFAULT_MODEL)!
   const model = entry.id
-  const v = p.get('view')
   const layerParam = p.get('layer')
   const layer = layerParam !== null && /^\d+$/.test(layerParam) ? Number(layerParam) : NaN
+  const ctxParam = p.get('ctx')
+  const ctx = ctxParam !== null && /^\d+$/.test(ctxParam) ? Number(ctxParam) : NaN
+  const kvParam = KV_DTYPES.find((d) => d === p.get('kv')) ?? null
+  const seqsParam = Number(p.get('seqs'))
   return {
     model,
-    view: isMainView(v) ? v : MAIN_VIEWS[0].id,
+    config: p.get('view') === 'config',
     layer: layer < entry.config.num_hidden_layers ? layer : 0,
     end: isEnd(layerParam) ? layerParam : null,
+    mode: p.get('mode') === 'layer' ? 'layer' : 'network',
+    ctx: ctx < entry.config.max_position_embeddings && contextStops(entry.config.max_position_embeddings).includes(ctx) ? ctx : null,
+    kvDtype: kvParam !== defaultKvDtype(entry.config) ? kvParam : null,
+    seqs: SEQ_STOPS.includes(seqsParam) ? seqsParam : 1,
   }
 }
 
-const hashOf = (s: HashState) => `#model=${s.model}&view=${s.view}&layer=${s.end ?? s.layer}`
+const hashOf = (s: HashState) =>
+  `#model=${s.model}${s.config ? '&view=config' : ''}&layer=${s.end ?? s.layer}${s.mode === 'layer' ? '&mode=layer' : ''}${s.ctx !== null ? `&ctx=${s.ctx}` : ''}${s.kvDtype !== null ? `&kv=${s.kvDtype}` : ''}${s.seqs !== 1 ? `&seqs=${s.seqs}` : ''}`
 
 /** Simulated routing is seeded so every load, link and screenshot shows the same experts. */
 const ROUTING_SEED = 42
+
+/** The Controls header's theme toggles, in display order; exactly one is pressed. */
+const THEME_OPTIONS = [
+  { theme: 'light', label: 'Light theme', icon: 'sun' },
+  { theme: 'dark', label: 'Dark theme', icon: 'moon' },
+] as const
+
+/** The Controls header's diagram-mode toggles, in display order. */
+const MODE_OPTIONS = [
+  { mode: 'network', label: 'Network view', icon: 'network' },
+  { mode: 'layer', label: 'Layer view', icon: 'layer' },
+] as const
 
 export default function App() {
   const [models, setModels] = useState<readonly ModelEntry[]>(() => [...BUILTIN_MODELS, ...loadCustomModels()])
   const [initial] = useState(() => parseHash(models))
   const [model, setModel] = useState(initial.model)
-  const [view, setView] = useState(initial.view)
+  const [configOpen, setConfigOpen] = useState(initial.config)
   const [selectedLayer, setSelectedLayer] = useState(initial.layer)
   const [selectedEnd, setSelectedEnd] = useState(initial.end)
   const selected: Target = selectedEnd ?? selectedLayer
+  const [mode, setMode] = useState(initial.mode)
+  const [ctx, setCtx] = useState(initial.ctx)
+  const [kvDtype, setKvDtype] = useState(initial.kvDtype)
+  const [seqs, setSeqs] = useState(initial.seqs)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [theme, setTheme] = useState<Theme>(initialTheme)
+  useEffect(() => applyTheme(theme), [theme])
+  const pickTheme = (t: Theme) => {
+    setTheme(t)
+    saveTheme(t)
+  }
   const select = useCallback((t: Target) => {
     if (typeof t === 'number') {
       setSelectedLayer(t)
@@ -69,14 +108,29 @@ export default function App() {
     }
   }, [])
   const [flow, setFlow] = useState<FlowState>({ playing: false, step: null })
-  const [stepMs, setStepMs] = useState(STEP_MS)
+  /** The sidebar element under the play controls that NetworkView portals its timeline into. */
+  const [timelineSlot, setTimelineSlot] = useState<HTMLDivElement | null>(null)
+  /** The sidebar, whose buttons HoverTip names on hover. */
+  const [sidebarEl, setSidebarEl] = useState<HTMLElement | null>(null)
+  const [addOpen, setAddOpen] = useState(false)
   const entry = findModel(models, model)!
   const config = entry.config
+  const kv = useMemo<KvSetup>(
+    () => ({ ctx: ctx ?? config.max_position_embeddings, dtype: kvDtype ?? defaultKvDtype(config), seqs }),
+    [ctx, kvDtype, seqs, config],
+  )
   const L = config.num_hidden_layers
+  /** A click on a layer or end (diagram or timeline): select it, and make it where the token starts (or, playing, jump there). */
+  const pick = useCallback((t: Target) => {
+    select(t)
+    setFlow((f) => seekFlow(f, t === 'embed' ? -1 : t === 'head' ? L : t))
+  }, [select, L])
   const name = entry.name
-  /** Picking another model in the sidebar starts over at its first block; a hash link keeps the layer it names. */
+  /** Picking another model in the sidebar starts over at its first block, its longest context and its default KV dtype; a hash link keeps what it names. */
   const switchModel = (id: string) => {
     setModel(id)
+    setCtx(null)
+    setKvDtype(null)
     select(0)
   }
   const addModel = (m: ModelEntry) => {
@@ -88,21 +142,21 @@ export default function App() {
     switchModel(m.id)
   }
   const breakdown = useMemo(() => paramBreakdown(config), [config])
-  const types = useMemo(() => tensorTypes(entry), [entry])
-  const [tensorType, setTensorType] = useState(DEFAULT_TENSOR_TYPE)
-  // BF16 unless the user picked another type of this model (a model without BF16 falls back to its first type).
-  const tensorRow = types.find((r) => r.dtype === tensorType) ?? types[0]
   const routes = useMemo(() => simulateRouting(config, ROUTING_SEED), [config])
+  const layout = useMemo(() => networkLayout(config, TOKENS), [config])
 
+  // Each step lasts as long as its group's path takes to light, beat by beat, plus the hold before the next group.
+  const nowGroup = flow.step === null ? undefined : groupForStep(layout.groups, flow.step, L)
+  const nowMs = stepMs(nowGroup ? flowSequence(nowGroup).length : 0)
   useEffect(() => {
     if (!flow.playing) return
-    const id = setInterval(() => setFlow((f) => advanceFlow(f, L)), stepMs)
-    return () => clearInterval(id)
-  }, [flow.playing, L, stepMs])
+    const id = setTimeout(() => setFlow((f) => advanceFlow(f, L)), nowMs)
+    return () => clearTimeout(id)
+  }, [flow.playing, flow.step, nowMs, L])
 
   useEffect(() => {
-    history.replaceState(null, '', hashOf({ model, view, layer: selectedLayer, end: selectedEnd }))
-  }, [model, view, selectedLayer, selectedEnd])
+    history.replaceState(null, '', hashOf({ model, config: configOpen, layer: selectedLayer, end: selectedEnd, mode, ctx, kvDtype, seqs }))
+  }, [model, configOpen, selectedLayer, selectedEnd, mode, ctx, kvDtype, seqs])
 
   useEffect(() => {
     document.title = `${name} · hf-lens`
@@ -113,24 +167,33 @@ export default function App() {
     const onHashChange = () => {
       const next = parseHash(models)
       setModel(next.model)
-      setView(next.view)
+      setConfigOpen(next.config)
       setSelectedLayer(next.layer)
       setSelectedEnd(next.end)
+      setMode(next.mode)
+      setCtx(next.ctx)
+      setKvDtype(next.kvDtype)
+      setSeqs(next.seqs)
       history.replaceState(null, '', hashOf(next))
     }
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [models])
 
-  // Number keys switch tabs, except while typing in a field.
+  // [ toggles the sidebar and c the config.json dialog, except while typing in a field.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
-      const v = MAIN_VIEWS.find((m) => m.key === e.key)
-      if (!v) return
       if ((e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable]')) return
-      e.preventDefault()
-      setView(v.id)
+      if (e.key === '[') {
+        e.preventDefault()
+        setSidebarCollapsed((c) => !c)
+        return
+      }
+      if (e.key === 'c') {
+        e.preventDefault()
+        setConfigOpen((o) => !o)
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -141,8 +204,7 @@ export default function App() {
   if (model !== prevModel) {
     setPrevModel(model)
     setSelectedLayer((l) => Math.min(l, L - 1))
-    setFlow((f) => ({ ...f, playing: false, step: null }))
-    setTensorType(DEFAULT_TENSOR_TYPE)
+    setFlow({ playing: false, step: null })
   }
 
   // Selection follows the token everywhere it goes: the embedding (step -1), each layer, lm_head (step L).
@@ -155,92 +217,129 @@ export default function App() {
   const facts = headerFacts(config, breakdown)
 
   return (
-    <div className="app">
+    <div className={`app ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
       <header className="topbar">
+        <Logo />
         <h1 className="brand">{entry.repo}</h1>
         <dl className="topbar-facts">
           {facts.map((f) => (
             <div key={f.label} title={f.title}><dt>{f.label}</dt><dd>{f.value}</dd></div>
           ))}
         </dl>
-        <p className="topbar-status" aria-live="polite">
-          {flow.step === null
-            ? <span className="idle">Idle</span>
-            : <span className="badge"><span className="badge-dot" aria-hidden="true" />{flowStatus(flow.step, L)}</span>}
-        </p>
       </header>
 
-      <aside className="sidebar">
-        <section className="form" aria-label="Model and token flow">
-          <div className="field">
-            <label className="field-label" htmlFor="model">Model</label>
-            <div className="field-input">
-              <select
-                id="model"
-                value={model}
-                onChange={(e) => {
-                  switchModel(e.target.value)
-                  e.currentTarget.blur()
-                }}
-                onKeyDown={(e) => {
-                  if (e.code === 'Space' || e.key === 'Enter') e.currentTarget.blur()
-                }}
-              >
-                {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </select>
+      <aside className="sidebar" id="sidebar" aria-label="Model controls" ref={setSidebarEl}>
+        <div className="sidebar-inner" id="sidebar-panel">
+          <div className="sidebar-header">
+            <span className="sidebar-title">Controls</span>
+            <div className="sidebar-header-actions">
+              <div className="mode-switch" role="group" aria-label="Diagram mode">
+                {MODE_OPTIONS.map((o) => (
+                  <button key={o.mode} type="button" className="mode-option" aria-label={o.label} data-tip={o.label}
+                    aria-pressed={mode === o.mode} onClick={() => setMode(o.mode)}>
+                    <Icon name={o.icon} />
+                  </button>
+                ))}
+              </div>
+              <div className="theme-switch" role="group" aria-label="Theme">
+                {THEME_OPTIONS.map((o) => (
+                  <button
+                    key={o.theme}
+                    type="button"
+                    className="theme-option"
+                    aria-label={o.label}
+                    data-tip={o.label}
+                    aria-pressed={theme === o.theme}
+                    onClick={() => pickTheme(o.theme)}
+                  >
+                    <Icon name={o.icon} />
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
-          <TensorTypePicker rows={types} value={tensorRow.dtype} onChange={setTensorType} />
-          <div className="field">
-            <label className="field-label speed-label" htmlFor="speed">
-              Speed <output htmlFor="speed">{(stepMs / 1000).toFixed(1)} s / step</output>
-            </label>
-            <input
-              id="speed"
-              className="speed"
-              type="range"
-              min={STEP_MS_MIN}
-              max={STEP_MS_MAX}
-              step={100}
-              // Right = faster: the slider runs over the step duration reversed.
-              value={STEP_MS_MIN + STEP_MS_MAX - stepMs}
-              aria-valuetext={`${(stepMs / 1000).toFixed(1)} seconds per step`}
-              onChange={(e) => setStepMs(STEP_MS_MIN + STEP_MS_MAX - Number(e.target.value))}
+          <section className="form" aria-label="Model and token flow">
+            <div className="field">
+              <label className="field-label" htmlFor="model">Model</label>
+              {/* The model and what acts on it: its config.json, and adding another. */}
+              <div className="model-row">
+                <div className="field-input">
+                  <select
+                    id="model"
+                    value={model}
+                    onChange={(e) => {
+                      switchModel(e.target.value)
+                      e.currentTarget.blur()
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.code === 'Space' || e.key === 'Enter') e.currentTarget.blur()
+                    }}
+                  >
+                    {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  className="button-secondary button-icon-only model-button"
+                  aria-label="config.json"
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="c"
+                  data-tip="Show this model's config.json (c)"
+                  onClick={() => setConfigOpen(true)}
+                >
+                  <Icon name="config" />
+                </button>
+                <button
+                  type="button"
+                  className="button-secondary button-icon-only model-button"
+                  aria-label="Add model from Hugging Face"
+                  data-tip="Add model from Hugging Face"
+                  aria-expanded={addOpen}
+                  aria-controls="add-model"
+                  onClick={() => setAddOpen((o) => !o)}
+                >
+                  <Icon name="add" />
+                </button>
+              </div>
+            </div>
+            {addOpen && <AddModelForm models={models} onAdd={addModel} onClose={() => setAddOpen(false)} />}
+            <KvFields
+              kv={kv} max={config.max_position_embeddings}
+              onCtx={setCtx} onSeqs={setSeqs}
+              onDtype={(d) => setKvDtype(d === defaultKvDtype(config) ? null : d)}
             />
-          </div>
-          <div className="form-actions">
-            <TokenFlowControls flow={flow} setFlow={setFlow} config={config} />
-            <AddModel models={models} onAdd={addModel} />
-          </div>
-        </section>
-        <LayerDetail config={config} selected={selected} flowStep={flow.step} routes={routes} />
+            <div className="form-actions">
+              <TokenFlowControls flow={flow} setFlow={setFlow} config={config} />
+            </div>
+            <div ref={setTimelineSlot} />
+          </section>
+          <LayerDetail config={config} selected={selected} flowStep={flow.step} routes={routes} />
+        </div>
+        {/* One control that never unmounts, so focus and position survive the toggle; it rides the sidebar's top-right edge and stays in the 44 px rail when collapsed. */}
+        <button
+          type="button"
+          className="sidebar-toggle"
+          onClick={() => setSidebarCollapsed((c) => !c)}
+          data-tip={`${sidebarCollapsed ? 'Show' : 'Hide'} controls ([)`}
+          aria-label="Controls"
+          aria-expanded={!sidebarCollapsed}
+          aria-controls="sidebar-panel"
+          aria-keyshortcuts="["
+        >
+          <Icon name="collapse" />
+        </button>
       </aside>
+      <HoverTip root={sidebarEl} />
 
       <main className="main">
-        <div className="main-bar">
-          <MainTabs view={view} onChange={setView} />
-          <LayerRod config={config} selected={selected} onSelect={select} flowStep={flow.step} />
-        </div>
-        <div className="view" role="tabpanel" id={`panel-${view}`} aria-labelledby={`tab-${view}`}>
-          {view === 'model' && <ModelSummary model={entry} breakdown={breakdown} />}
-          {view === 'network' && (
-            <NetworkView
-              config={config} modelName={name} routes={routes} selected={selected} flowStep={flow.step} stepMs={stepMs} onSelect={select}
-              highlight={tensorRow.storage}
-            />
-          )}
-          {view === 'block' && (
-            <BlockDetail
-              config={config}
-              checkpointBytes={breakdown.bytes}
-              layer={selectedLayer}
-              route={flow.step !== null && flow.step >= selectedLayer ? routes[selectedLayer] : null}
-            />
-          )}
-          {view === 'attention' && <AttentionPatterns config={config} layer={selectedLayer} />}
-          {view === 'config' && <ConfigView model={entry} />}
+        <div className="view">
+          <NetworkView
+            config={config} layout={layout} modelName={name} repo={entry.repo} routes={routes} selected={selected} flowStep={flow.step} onSelect={pick} timelineSlot={timelineSlot}
+            mode={mode} kv={kv}
+          />
         </div>
       </main>
+      {configOpen && <ConfigDialog model={entry} onClose={() => setConfigOpen(false)} />}
     </div>
   )
 }

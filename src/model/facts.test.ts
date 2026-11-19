@@ -26,7 +26,6 @@ describe('headerFacts', () => {
       expect(t('Active')).toContain(`= ${formatCount(b.activeExclEmbed)}`)
       expect(t('Active')).not.toContain(`embedding ${formatCount(b.rows[0].total)} +`)
       expect(t('Size')).toContain(`= ${formatBytes(b.bytes)}`)
-      expect(t('Size')).toContain(formatBytes(b.total * 2))
     }
   })
 

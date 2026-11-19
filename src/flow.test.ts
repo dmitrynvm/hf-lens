@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceFlow, restartFlow, retreatFlow, togglePlay, type FlowState } from './flow'
+import { advanceFlow, restartFlow, retreatFlow, seekFlow, togglePlay, type FlowState } from './flow'
 
 const L = 36
 const base: FlowState = { playing: true, step: null }
@@ -46,14 +46,32 @@ describe('retreatFlow', () => {
 })
 
 describe('togglePlay', () => {
-  it('pauses in place and resumes from the same step', () => {
+  it('pauses in place and resumes on the next step at once', () => {
     const paused = togglePlay({ ...base, step: 7 }, L)
     expect(paused).toMatchObject({ step: 7, playing: false })
-    expect(togglePlay(paused, L)).toMatchObject({ step: 7, playing: true })
+    expect(togglePlay(paused, L)).toMatchObject({ step: 8, playing: true })
+    expect(togglePlay({ ...base, playing: false, step: null }, L)).toMatchObject({ step: -1, playing: true })
   })
 
   it('replays from the embedding once the token reached lm_head', () => {
     expect(togglePlay({ ...base, playing: false, step: L }, L)).toMatchObject({ step: -1, playing: true })
+  })
+})
+
+describe('seekFlow', () => {
+  it('makes a picked layer where Play and a step from idle begin', () => {
+    const picked = seekFlow({ playing: false, step: 7 }, 20)
+    expect(picked).toMatchObject({ step: null, playing: false })
+    expect(togglePlay(picked, L)).toMatchObject({ step: 20, playing: true })
+    expect(advanceFlow(picked, L)).toMatchObject({ step: 20, playing: false })
+    // The embedding and lm_head are picks too.
+    expect(togglePlay(seekFlow(picked, L), L)).toMatchObject({ step: L, playing: true })
+  })
+
+  it('jumps the token to the pick while playing, and wraps to the embedding after lm_head as before', () => {
+    const jumped = seekFlow({ playing: true, step: 3 }, 30)
+    expect(jumped).toMatchObject({ step: 30, playing: true })
+    expect(advanceFlow({ ...jumped, step: L }, L)).toMatchObject({ step: -1, playing: true })
   })
 })
 
