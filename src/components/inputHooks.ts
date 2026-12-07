@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { chatSegments } from '../model/chatTemplate'
 import type { GptOssConfig } from '../model/config'
 import { loadRow, loadRowTable, type RowMatrix, type RowTable } from '../model/embedRows'
-import { loadPromptTokenizer, tokenizeSegments, type PromptToken, type PromptTokenizer } from '../model/promptTokenizer'
+import type { PromptToken } from '../model/promptTokenizer'
+import { tokenizeOffThread } from '../model/tokenizerClient'
 import { loadWeightRow, loadWeightView, pickRows, PICKS, type RowPick } from '../model/weightRows'
 
 /** The vector strips (embedding and lm_head) show the first this many tokens. */
@@ -43,40 +44,31 @@ const none = (status: Status, error?: string): PromptTokens => ({ status, error,
 
 /** The prompt and an answer tokenized by the repo's tokenizer. */
 export function usePromptTokens(repo: string, c: GptOssConfig, prompt: string, answer: string): PromptTokens {
-  // The loaded tokenizer, tagged with what it was loaded for so a stale result is never shown.
-  const [loaded, setLoaded] = useState<{ repo: string; tokenizer?: PromptTokenizer; error?: string }>()
+  // The template's "Current date", fixed when the inspector mounts.
+  const [date] = useState(() => new Date().toLocaleDateString('en-CA'))
+  // The latest tokens, tagged with the model they came from so another model's result is never shown.
+  const [loaded, setLoaded] = useState<{
+    repo: string
+    c: GptOssConfig
+    tokens?: { prompt: PromptToken[]; chat: PromptToken[]; answer: PromptToken[] }
+    error?: string
+  }>()
   useEffect(() => {
     let live = true
-    loadPromptTokenizer(repo, c).then(
-      (tokenizer) => live && setLoaded({ repo, tokenizer }),
-      (e: unknown) => live && setLoaded({ repo, error: message(e) }),
+    tokenizeOffThread(repo, c, [[{ text: prompt, special: false }], chatSegments(c, prompt, date), [{ text: answer, special: false }]]).then(
+      ([promptTokens, chat, answerTokens]) => live && setLoaded({ repo, c, tokens: { prompt: promptTokens, chat, answer: answerTokens } }),
+      (e: unknown) => live && setLoaded({ repo, c, error: message(e) }),
     )
     return () => {
       live = false
     }
-  }, [repo, c])
+  }, [repo, c, prompt, answer, date])
 
-  // The template's "Current date", fixed when the inspector mounts.
-  const [date] = useState(() => new Date().toLocaleDateString('en-CA'))
-  const current = loaded?.repo === repo ? loaded : undefined
-  const tokenizer = current?.tokenizer
-  const tokens = useMemo(() => {
-    if (!tokenizer) return undefined
-    try {
-      return {
-        prompt: tokenizeSegments(tokenizer, [{ text: prompt, special: false }]),
-        chat: tokenizeSegments(tokenizer, chatSegments(c, prompt, date)),
-        answer: tokenizeSegments(tokenizer, [{ text: answer, special: false }]),
-      }
-    } catch (e) {
-      return { error: message(e) }
-    }
-  }, [tokenizer, prompt, answer, c, date])
-
+  // A new prompt or answer keeps the model's previous tokens until its own arrive, so typing does not flash "Loading".
+  const current = loaded?.repo === repo && loaded.c === c ? loaded : undefined
   if (current?.error) return none('error', current.error)
-  if (!tokens) return none('loading')
-  if ('error' in tokens) return none('error', tokens.error)
-  return { status: 'ready', ...tokens }
+  if (!current?.tokens) return none('loading')
+  return { status: 'ready', ...current.tokens }
 }
 
 export interface MatrixRows {

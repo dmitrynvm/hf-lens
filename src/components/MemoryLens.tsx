@@ -24,21 +24,25 @@ export function MemoryRect({ seg, x0, x1, y, h, gapL, gapR, out }: {
   )
 }
 
-/** A hovered memory bar: its name, its segments in screen px from its left edge, its on-screen rect, the pointer's x in it, and the whole checkpoint's weight bytes the segment share is taken of. */
-export interface LensState { label: string; segments: LensSegment[]; rect: DOMRect; pointerX: number; checkpoint: number }
+/** A hovered memory bar: its name, its segments in screen px from its left edge, its on-screen rect, the pointer's x in it, the whole checkpoint's weight bytes the segment share is taken of, and the bar element. */
+export interface LensState { label: string; segments: LensSegment[]; rect: DOMRect; pointerX: number; checkpoint: number; bar: HTMLElement }
 
 /** Strip plus 8 px padding and a 1 px border each side. */
 const CARD_W = LENS_W + 18
 
-/** A magnifier over a hovered memory bar: the region around the pointer zoomed, then the segment under it. Dismissed by any scroll. */
+/** A magnifier over a hovered memory bar: the region around the pointer zoomed, then the segment under it. Dismissed by a scroll that moves its bar. */
 export function MemoryLens({ state, highlight, onDismiss }: { state: LensState | null; highlight: DtypeHighlight; onDismiss: () => void }) {
-  const open = state !== null
+  const bar = state?.bar
   useEffect(() => {
-    if (!open) return
-    // Capturing on window also sees scrolls of inner containers, e.g. the diagram's horizontal scroller.
-    window.addEventListener('scroll', onDismiss, { capture: true, passive: true })
-    return () => window.removeEventListener('scroll', onDismiss, { capture: true })
-  }, [open, onDismiss])
+    if (!bar) return
+    // Only a scroll that moves the bar (the page or a container holding it) strands the card; the diagram's own
+    // scroller, which the camera moves every frame while playing, holds no memory row.
+    const onScroll = (e: Event) => {
+      if (e.target instanceof Node && e.target.contains(bar)) onDismiss()
+    }
+    window.addEventListener('scroll', onScroll, { capture: true, passive: true })
+    return () => window.removeEventListener('scroll', onScroll, { capture: true })
+  }, [bar, onDismiss])
   if (!state) return null
   const { label, segments, rect, pointerX, checkpoint } = state
   const view = lensView(segments, rect.width, pointerX)

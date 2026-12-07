@@ -1,0 +1,90 @@
+/*
+ * Ayu — Light / Dark.
+ * Source: ayu@9.1.0 (ayu-theme/ayu-colors), https://unpkg.com/ayu@9.1.0/dist/generated/light.js and dark.js; names are its keys (palette steps l1–l5).
+ * Derivations (color-mix in oklab of palette colours): Ayu Light has no colour step reaching 4.5:1 on editor.bg, so light muted, --band,
+ * --fail and the data text are each colour mixed into editor.fg at the largest weight reaching the target (band: 4.5:1 under white);
+ * light mxfp8 is purple.l2 60% into red.l2 and nvfp4 green.l1 60% into editor.fg (verbatim purples sit on blue.l1, greens on the accent);
+ * line-hover is blue.l1 80% into editor.fg; dark --band is blue.l1 25% into surface.base; dark muted gray.l5 into editor.fg. Washes are 14%
+ * of the hue into the paper (Ayu has no tint steps); --now-wash is editor.findMatch.active. Light hairline is ui.line, translucent as Ayu has it.
+ * Data colours: validate_palette.js, all pairs vs --paper: worst ΔE 13.3 light, 27.1 dark; vs --line/--now/--fail: 10.7 light, 10.4 dark.
+ * Accepted: light fills under 3:1 (gray.l4, purple.l4) need contrast relief; light --now-ink is Ayu's own common.accent.on (3.2:1 on the tint).
+ * Harmonized (hf-lens): surfaces on Radix's step ladder (light: page 1.05, sidebar 1.14, wells 1.22, hairline 1.41 vs the field; dark: wells 1.07, sidebar 1.19, field 1.31, hairline 1.65 vs the page); diagram washes at Radix step 3's tint (light 1.07:1, dark 1.24:1 on the page, in the data colour's hue); control edges, frames and wires ≥ 3:1 on every surface and wash (WCAG 1.4.11); text ≥ 4.6:1; accent ≥ 3:1 with ≥ 4.5:1 text on it. Values off the palette are oklab mixes of its own colours (or of tokens derived from them), marked "derived".
+ */
+:root[data-palette='ayu'] {
+  --paper: #f8f9fa; /* ui.bg */
+  --chrome: color-mix(in oklab, #fcfcfc 92.5%, #5c6166); /* derived: editor.bg 92.5% into editor.fg */
+  --field: #ffffff; /* surface.over */
+  --track: color-mix(in oklab, #fcfcfc 88%, #5c6166); /* derived: editor.bg 88% into editor.fg */
+  --hairline: color-mix(in oklab, #fcfcfc 79.5%, #5c6166); /* derived: editor.bg 79.5% into editor.fg */
+  --field-edge: color-mix(in oklab, #f8f9fa 53%, #0d1017); /* derived: ui.bg 53% into surface.base */
+  --muted: color-mix(in oklab, #939498 51%, #333b44); /* derived: gray.l2 51% into gray.l1 */
+  --ink: color-mix(in oklab, #fcfcfc 17%, #10141c); /* derived: editor.bg 17% into surface.lift */
+  --line: #1a91cd; /* blue.l1 */
+  --line-hover: color-mix(in oklab, #1a91cd 88%, #ffffff); /* derived: blue.l1 88% into surface.over */
+  --on-line: #0d1017; /* surface.base */
+  --now: #f29718; /* common.accent.tint */
+  --now-line: #b37c00; /* yellow.l1 */
+  --now-ink: color-mix(in oklab, #7e4b01 69.5%, #0d1017); /* derived: common.accent.on 69.5% into surface.base */
+  --now-wash: #ffe294; /* editor.findMatch.active */
+  --band: color-mix(in oklab, #1a91cd 55%, #5c6166); /* derived: blue.l1 55% into editor.fg */
+  --band-ink: #ffffff; /* surface.over */
+  --band-muted: #ebeef0; /* surface.sunk */
+  --sliding: #cf6610; /* orange.l1 */
+  --full: #3b9b7c; /* teal.l1 */
+  --bf16: #adaeb1; /* gray.l4 */
+  --mxfp4: #c0a6dd; /* purple.l4 */
+  --mxfp8: color-mix(in oklab, #a37acc 60%, #f07171); /* derived: purple.l2 60% into red.l2 */
+  --nvfp4: color-mix(in oklab, #719700 60%, #5c6166); /* derived: green.l1 60% into editor.fg */
+  --sliding-wash: oklch(from #cf6610 0.972 0.037 h); /* derived: orange.l1's hue at the wash lightness (1.07:1 on --paper) and chroma */
+  --full-wash: oklch(from #3b9b7c 0.957 0.026 h); /* derived: teal.l1's hue at the wash lightness (1.06:1 on --paper) and chroma */
+  --bf16-wash: #ebeef0; /* surface.sunk */
+  --cell: color-mix(in oklab, #fcfcfc 41.5%, #adaeb1); /* derived: editor.bg 41.5% into gray.l4 */
+  --frame: color-mix(in oklab, #adaeb1 77%, #0d1017); /* derived: gray.l4 77% into surface.base */
+  --wire: color-mix(in oklab, #5c6166 18.5%, #939498); /* derived: editor.fg 18.5% into gray.l2 */
+  --sliding-text: color-mix(in oklab, #cf6610 81.5%, #0d1017); /* derived: orange.l1 81.5% into surface.base */
+  --full-text: color-mix(in oklab, #7fc5ae 41.5%, #333b44); /* derived: teal.l3 41.5% into gray.l1 */
+  --bf16-text: color-mix(in oklab, #ffffff 40.5%, #141821); /* derived: surface.over 40.5% into ui.panel.bg */
+  --mxfp4-text: color-mix(in oklab, #856c81 88%, #31353c); /* derived: the purple.l2 / red.l2 blend 88% into --ink */
+  --mxfp8-text: color-mix(in oklab, #856c81 88%, #31353c); /* derived: the purple.l2 / red.l2 blend 88% into --ink */
+  --nvfp4-text: color-mix(in oklab, #aad94c 37.5%, #333b44); /* derived: green.l4 37.5% into gray.l1 */
+  --fail: color-mix(in oklab, #f07171 55.5%, #333b44); /* derived: red.l2 55.5% into gray.l1 */
+}
+:root[data-palette='ayu'][data-theme='dark'] {
+  --paper: #0d1017; /* surface.base */
+  --chrome: color-mix(in oklab, #a0a1a4 13.5%, #0d1017); /* derived: gray.l3 13.5% into surface.base */
+  --field: color-mix(in oklab, #fcfcfc 13%, #0d1017); /* derived: editor.bg 13% into surface.base */
+  --track: #141821; /* ui.panel.bg */
+  --hairline: color-mix(in oklab, #f8f9fa 21%, #0d1017); /* derived: ui.bg 21% into surface.base */
+  --field-edge: color-mix(in oklab, #fcfcfc 32%, #333b44); /* derived: editor.bg 32% into gray.l1 */
+  --muted: color-mix(in oklab, #a0a1a4 25.5%, #828e9f); /* derived: gray.l3 25.5% into ui.fg */
+  --ink: color-mix(in oklab, #fcfcfc 64.5%, #939498); /* derived: editor.bg 64.5% into gray.l2 */
+  --line: #59c2ff; /* blue.l3 */
+  --line-hover: color-mix(in oklab, #59c2ff 77.5%, #fcfcfc); /* derived: blue.l3 77.5% into editor.bg */
+  --on-line: #0d1017; /* surface.base */
+  --now: #e6b450; /* common.accent.tint */
+  --now-line: #e6b450; /* common.accent.tint */
+  --now-ink: #0d1017; /* surface.base */
+  --now-wash: #4c4126; /* editor.findMatch.active */
+  --band: color-mix(in oklab, #05a2e5 25%, #0d1017); /* derived: blue.l1 25% into surface.base */
+  --band-ink: #bfbdb6; /* editor.fg */
+  --band-muted: #85d0ff; /* blue.l4 */
+  --sliding: #e6c08a; /* peach.l4 */
+  --full: #69a591; /* teal.l1 */
+  --bf16: #4d5763; /* gray.l3 */
+  --mxfp4: #e3c9ff; /* purple.l5 */
+  --mxfp8: #b969fd; /* purple.l1 */
+  --nvfp4: #b8eb53; /* green.l5 */
+  --sliding-wash: oklch(from #e6c08a 0.265 0.045 h); /* derived: peach.l4's hue at the wash lightness (1.24:1 on --paper) and chroma */
+  --full-wash: oklch(from #69a591 0.258 0.038 h); /* derived: --full's hue at the wash lightness (1.24:1 on --paper) and chroma */
+  --bf16-wash: #141821; /* ui.panel.bg */
+  --cell: color-mix(in oklab, #adaeb1 39%, #0d1017); /* derived: gray.l4 39% into surface.base */
+  --frame: color-mix(in oklab, #fcfcfc 34.5%, #333b44); /* derived: editor.bg 34.5% into gray.l1 */
+  --wire: color-mix(in oklab, #10141c 19%, #828e9f); /* derived: surface.lift 19% into ui.fg */
+  --sliding-text: #e6c08a; /* peach.l4 */
+  --full-text: #7fc5ae; /* teal.l3 */
+  --bf16-text: color-mix(in oklab, #a0a1a4 25.5%, #828e9f); /* derived: gray.l3 25.5% into ui.fg */
+  --mxfp4-text: #d2a6ff; /* purple.l3 */
+  --mxfp8-text: #d2a6ff; /* purple.l3 */
+  --nvfp4-text: #aad94c; /* green.l4 */
+  --fail: color-mix(in oklab, #e65050 70.5%, #adaeb1); /* derived: common.error 70.5% into gray.l4 */
+}

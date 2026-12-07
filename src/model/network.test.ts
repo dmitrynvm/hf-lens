@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { GPT_OSS_120B, GPT_OSS_20B, KIMI_K3, MINIMAX_M3_1_FLASH, type GptOssConfig } from './config'
-import { axisLength, CAP_PITCH, CY, flowSequence, GROUP_BG_BOTTOM, groupForStep, JUNCTION_R, KV_GAP, memoryTape, networkLayout, segmentWidths, TAPE_SEAM, TAPE_TOP, textWidth, TOKENS, type FlowItem, type Part, type Slab } from './network'
+import { axisLength, beatAtX, beatOfStage, CAP_PITCH, CY, flowSequence, GROUP_BG_BOTTOM, groupForStep, headX, JUNCTION_R, KV_GAP, lastStep, memoryTape, networkLayout, segmentWidths, stageSpans, TAPE_SEAM, TAPE_TOP, textWidth, TOKENS, type FlowItem, type Part, type Slab } from './network'
 import type { KvSetup } from './kvcache'
 import { modelKvCache } from './memory'
 import { DTYPES, layerMemory } from './params'
@@ -211,6 +211,33 @@ describe('networkLayout', () => {
             for (const w of it.wires) if (w.kind === 'arrow' && w.points.length === 2) expect(w.points[1][0] - w.points[0][0]).toBeGreaterThanOrEqual(10)
           }
         })
+      }
+    }
+  })
+
+  it("scrubbing to a stage's front lands on the beat that stage lights up to", () => {
+    const l0 = networkLayout(GPT_OSS_120B, TOKENS).groups.find((g) => g.id === 'L0')!
+    const items = flowSequence(l0)
+    const stages = [...l0.parts, ...l0.branches.flatMap((b) => b.parts)].map((p) => p.stage).concat(l0.branches.map((b) => b.joinStage))
+    expect(stages.length).toBeGreaterThan(0)
+    for (const s of stages) {
+      const b = beatOfStage(l0, items, s)
+      expect(beatAtX(items, headX(items[b - 1])), `stage ${s}`).toBe(b)
+    }
+  })
+
+  it('cuts each path into spans that end on the beat lighting their step, as lastStep reads it', () => {
+    for (const g of networkLayout(GPT_OSS_120B, 2).groups) {
+      const items = flowSequence(g)
+      const spans = stageSpans(g, items)
+      expect(spans.length, g.label).toBeGreaterThan(0)
+      spans.slice(1).forEach((s, i) => expect(s.end, g.label).toBeGreaterThan(spans[i].end))
+      expect(spans.at(-1)!.end, g.label).toBe(items.length)
+      if (g.id === 'L0') expect(spans.map((s) => s.stage)).toEqual(Array.from({ length: 18 }, (_, i) => i + 1))
+      for (let b = 1; b <= items.length; b++) {
+        const m = lastStep(g, items.slice(0, b))
+        const want = m && (m.kind === 'part' ? m.part.stage : m.branch.joinStage)
+        expect(spans.findLast((s) => s.end <= b)?.stage, `${g.label} beat ${b}`).toBe(want)
       }
     }
   })

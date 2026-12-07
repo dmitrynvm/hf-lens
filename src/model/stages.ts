@@ -76,11 +76,20 @@ export interface StageIO {
 
 export type StageKind = 'attnres' | 'norm' | 'attention' | 'residual' | 'ffn' | 'embed' | 'head'
 
+/** What a step reads of one sequence's cache in a decode step: KV-cache elements (in the deployment's KV dtype), fixed or growing with the keys it scans, counted as `Flops` are; and recurrent-state bytes it reads and writes back. */
+export interface CacheReads {
+  elems: Flops
+  stateBytes: number
+}
+
 export interface LayerStage extends StageIO {
   kind: StageKind
   title: string
   flops: Flops
   totals: WeightTotals
+  /** Weight bytes one token reads: its active weights, or one row of a table it gathers from. */
+  readBytes: number
+  cache: CacheReads
 }
 
 const shape = (...d: (number | string)[]) => `[${d.join(' × ')}]`
@@ -286,8 +295,17 @@ const odotVar: FormulaVar = {
   dtype: '—',
 }
 
-const stage = (kind: StageKind, title: string, inputs: IoCell[], outputs: IoCell[], math: string, vars: FormulaVar[], code: string[], w: Weights, f: Flops): LayerStage =>
-  ({ kind, title, inputs, outputs, math, vars: math.includes(String.raw`\odot`) ? [...vars, odotVar] : vars, code, weights: w.cells, flops: f, totals: totals(w) })
+const NO_CACHE: CacheReads = { elems: { fixed: 0, terms: [] }, stateBytes: 0 }
+
+/** One formula per line: each `, \quad` that joins two formulas on a row starts a new row of the left-aligned block (`tex`'s, or one made for a single-row formula). */
+const oneFormulaPerLine = (math: string) => {
+  if (!/,\s*\\quad/.test(math)) return math
+  const body = math.startsWith('\\begin{aligned}') && math.endsWith('\\end{aligned}') ? math.slice('\\begin{aligned}'.length, -'\\end{aligned}'.length) : `&${math}`
+  return `\\begin{aligned}${body.replace(/,\s*\\quad\s*/g, ' \\\\ &')}\\end{aligned}`
+}
+
+const stage = (kind: StageKind, title: string, inputs: IoCell[], outputs: IoCell[], math: string, vars: FormulaVar[], code: string[], w: Weights, f: Flops, cache = NO_CACHE, readBytes = w.activeBytes): LayerStage =>
+  ({ kind, title, inputs, outputs, math: oneFormulaPerLine(math), vars: math.includes(String.raw`\odot`) ? [...vars, odotVar] : vars, code, weights: w.cells, flops: f, totals: totals(w), readBytes, cache })
 
 /** A layer's weights under `model.layers.i.` whose names start with any of `starts`. */
 type Take = (...starts: string[]) => Weights
@@ -299,10 +317,13 @@ const weightVarOf = (take: Take) => (sym: string, def: string, domain: string, n
   return sv(sym, def, domain, code, cell.tensor.dtype)
 }
 
-/** One sublayer op of `kind`: FLOPs 2 per weight it reads plus `extra`. */
+/** One sublayer op of `kind`: FLOPs 2 per weight it reads plus `extra`; `cache`, what it reads of the sequence's cache. */
 const opOf = (kind: StageKind) =>
-  (title: string, inputs: IoCell[], outputs: IoCell[], math: string, vars: FormulaVar[], code: string[], w: Weights = NONE, extra: Flops = flops(0)): LayerStage =>
-    stage(kind, title, inputs, outputs, math, vars, code, w, flops(2 * w.active + extra.fixed, ...extra.terms))
+  (title: string, inputs: IoCell[], outputs: IoCell[], math: string, vars: FormulaVar[], code: string[], w: Weights = NONE, extra: Flops = flops(0), cache = NO_CACHE): LayerStage =>
+    stage(kind, title, inputs, outputs, math, vars, code, w, flops(2 * w.active + extra.fixed, ...extra.terms), cache)
+
+/** Cache reads of KV elements only: `fixed` plus `terms`. */
+const kvReads = (fixed: number, ...terms: [number, string][]): CacheReads => ({ elems: flops(fixed, ...terms), stateBytes: 0 })
 
 /** The attention ops of layer i, as the diagram draws them; `x` is the normalised hidden state they read. */
 function attentionOps(c: GptOssConfig, i: number, take: Take, x: IoCell): LayerStage[] {
@@ -480,7 +501,7 @@ function attentionOps(c: GptOssConfig, i: number, take: Take, x: IoCell): LayerS
       ], [
         'K, V, IK = kv_cache.update(k, v, ik)',
         `blocks = (iq @ IK.T).view(${nI}, -1, ${B}).amax(-1)`,
-      ], NONE, flops(0, [2 * nI * dI, 'n'])),
+      ], NONE, flops(0, [2 * nI * dI, 'n']), kvReads(0, [dI, 'n'])),
       op('TopK', [blocks], [sel], String.raw`${tv('sel')}_j = \operatorname{arg\,top}_{k_{\mathrm{sel}}}\ ${tv('blocks')}_{j,b}, \quad \text{the current block always kept}`,
         [selVar, blocksVar, KVar, BVar, nIVar], [`sel = keep_local(blocks).topk(${topk}).indices`]),
       ...gqa(rq),
@@ -489,11 +510,11 @@ function attentionOps(c: GptOssConfig, i: number, take: Take, x: IoCell): LayerS
       ], [
         'Ks, Vs = gather_blocks(K, sel), gather_blocks(V, sel)',
         `s = ${scored(rq).expr} @ Ks.transpose(1, 2) / sqrt(${dH})`,
-      ], NONE, read),
+      ], NONE, read, kvReads(nKv * dH * topk * B)),
       op('Softmax', [s], [p], String.raw`p_{h,t} = \frac{e^{s_{h,t}}}{\sum_{t'} e^{s_{h,t'}}}`, [pVar(String.raw`k_{\mathrm{sel}} B`), sVar(String.raw`k_{\mathrm{sel}} B`), nhVar, KVar, BVar], ['p = softmax(s, -1)']),
       op('P·V', [p, gathered], [o], String.raw`o_h = \sum_{t \in ${keptKeys}} p_{h,t}\, V_{${kvOf},t}${kvOfDef}`, [
         oVar('d_h'), pVar(String.raw`k_{\mathrm{sel}} B`), KVVar, selVar, KVar, BVar, ...groupVars, nhVar, nkvVar, dhVar,
-      ], [`o = (p @ Vs).reshape(${nh * dH})`], NONE, read),
+      ], [`o = (p @ Vs).reshape(${nh * dH})`], NONE, read, kvReads(nKv * dH * topk * B)),
       op('O_proj', [o], [output], String.raw`${tv('attn_out')} = W_O\, ${concat}`, oProjVars('d_h', dhVar), ['attn_out = o @ self_attn.o_proj.weight.T'], take('self_attn.o_proj.')),
     ]
   }
@@ -555,7 +576,7 @@ function attentionOps(c: GptOssConfig, i: number, take: Take, x: IoCell): LayerS
           'S = alpha[..., None] * S',
           "S = S + einsum('hk,hv->hkv', beta[:, None] * k, v - einsum('hk,hkv->hv', k, S))",
           "o = einsum('hk,hkv->hv', q, S)",
-        ], NONE, flops(9 * dH * dH * nh)),
+        ], NONE, flops(9 * dH * dH * nh), { elems: flops(0), stateBytes: 2 * nh * dH * dH * 4 }),
       op('Norm·Gate', [o, x], [gated], String.raw`o_h \leftarrow \operatorname{RMSNorm}(o_h) \odot \sigma(W_G\, x)_h`, [
         heads('o', 'head outputs'), xVar, wv('W_G', 'output gate projection', Rn('n_h d_h', 'd'), 'self_attn.g_proj.weight'), nhVar, dhVar, dVar,
       ], [
@@ -641,11 +662,11 @@ function attentionOps(c: GptOssConfig, i: number, take: Take, x: IoCell): LayerS
         ], [
           'C, K_pe = kv_cache.update(c, k_pe)',
           `s = (einsum('hd,hdc,tc->ht', q_nope, w_uk, C) + q_pe @ K_pe.T) / sqrt(${dn + dr})`,
-        ], NONE, flops(0, [2 * nh * latent, 't'])),
+        ], NONE, flops(0, [2 * nh * latent, 't']), kvReads(0, [latent, 't'])),
       op('Softmax', [s], [p], String.raw`p_{h,t} = \frac{e^{s_{h,t}}}{\sum_{t'} e^{s_{h,t'}}}`, [pVar('t'), sVar('t'), tVar, nhVar], ['p = softmax(s, -1)']),
       op('P·V', [p, { name: 'C', label: 'Cached latents', value: shape('t', kv) }], [o], String.raw`o_h = W^{UV}_h \sum_{t} p_{h,t}\, c_t`, [
         oVar('d_v'), pVar('t'), cacheVar, uvVar, tVar, nhVar, dvVar, dcVar,
-      ], ["o = einsum('ht,tc,hdc->hd', p, C, w_uv)"], NONE, flops(0, [2 * nh * kv, 't'])),
+      ], ["o = einsum('ht,tc,hdc->hd', p, C, w_uv)"], NONE, flops(0, [2 * nh * kv, 't']), kvReads(0, [kv, 't'])),
       ...(gate
         ? [op('Gate', [o, x], [gated], String.raw`o_h \leftarrow o_h \odot \sigma(W_G\, x)_h`, [
             oVar('d_v'), xVar, wv('W_G', 'output gate projection', Rn('n_h d_v', 'd'), 'self_attn.g_proj.weight'), nhVar, dvVar, dVar,
@@ -687,13 +708,13 @@ function attentionOps(c: GptOssConfig, i: number, take: Take, x: IoCell): LayerS
     ], [
       'K, V = kv_cache.update(k, v)',
       `s = ${scored(rq).expr} @ K.transpose(1, 2) / sqrt(${dH})`,
-    ], NONE, perKey),
+    ], NONE, perKey, kvReads(0, [nKv * dH, 'n'])),
     op('Softmax', [s], [p], String.raw`p_{h,t} = \frac{e^{s_{h,t}}}{e^{\mathrm{sink}_h} + \sum_{t'} e^{s_{h,t'}}}`, [
       pVar('n'), sVar('n'), wv(String.raw`\mathrm{sink}`, 'learned sink logit per head: weight that goes to no value', Rn('n_h'), 'self_attn.sinks'), nVar, nhVar,
     ], [`p = softmax(cat([s, self_attn.sinks.view(${nKv}, ${r}, 1)], -1), -1)[..., :-1]`], take('self_attn.sinks')),
     op('P·V', [p, { name: 'V', label: 'Cached values', value: shape(nKv, 'n', dH) }], [o], String.raw`o_h = \sum_{t} p_{h,t}\, V_{${kvOf},t}${kvOfDef}`, [
       oVar('d_h'), pVar('n'), sv('V', 'cached values', Rn('n_{kv}', 'n', 'd_h'), 'V', KV_CACHE_DTYPE), nVar, ...groupVars, nhVar, nkvVar, dhVar,
-    ], [`o = (p @ V).reshape(${nh * dH})`], NONE, perKey),
+    ], [`o = (p @ V).reshape(${nh * dH})`], NONE, perKey, kvReads(0, [nKv * dH, 'n'])),
     op('O_proj', [o], [output], String.raw`${tv('attn_out')} = W_O\, ${concat}${c.attention_bias ? ' + b_O' : ''}`, oProjVars('d_h', dhVar, c.attention_bias),
       [`attn_out = o @ self_attn.o_proj.weight.T${b('o')}`], take('self_attn.o_proj.')),
   ]
@@ -999,6 +1020,7 @@ export function endStages(c: GptOssConfig, end: 'embed' | 'head'): LayerStage[] 
     const ids: IoCell = { name: 'input_ids', label: 'Token ids', value: `0 … ${V - 1}` }
     const idsVar = sv(tv('input_ids'), 'token ids of the prompt', String.raw`\{0, \dots, V - 1\}^{T}`, 'input_ids', 'int64')
     const tVar = sv('T', 'tokens in the prompt', NAT, 'len(input_ids)', 'int')
+    const table = global(c, 'model.embed_tokens.weight')
     return [
       stage('embed', 'Tokenize', [], [ids], String.raw`${tv('input_ids')} = \operatorname{tokenize}(\text{prompt}) \in \{0, \dots, V - 1\}^{T}`,
         [idsVar, sv(String.raw`\text{prompt}`, 'input text', String.raw`\Sigma^{*}`, 'prompt', 'str'), vVar, tVar],
@@ -1009,7 +1031,7 @@ export function endStages(c: GptOssConfig, end: 'embed' | 'head'): LayerStage[] 
           sv('h', 'embedding of each token, the start of its residual stream', Rn('T', 'd'), 'hidden_states'), idsVar,
           gv('W_E', 'embedding matrix, one row per vocabulary entry', Rn('V', 'd'), 'model.embed_tokens.weight'), vVar, dVar, tVar,
         ],
-        ['hidden_states = model.embed_tokens.weight[input_ids]'], global(c, 'model.embed_tokens.weight'), flops(0)),
+        ['hidden_states = model.embed_tokens.weight[input_ids]'], table, flops(0), NO_CACHE, table.bytes / V),
     ]
   }
   const x: IoCell = { name: 'x', label: 'Normalised hidden state', value: shape(H) }

@@ -68,7 +68,7 @@ export function KvFields({ kv, max, onCtx, onSeqs, onDtype }: {
               e.currentTarget.blur()
             }}
             onKeyDown={(e) => {
-              if (e.code === 'Space' || e.key === 'Enter') e.currentTarget.blur()
+              if (e.code === 'Space') e.currentTarget.blur()
             }}
           >
             {KV_DTYPES.map((d) => <option key={d} value={d}>{d} ({KV_DTYPE_BYTES[d]} B)</option>)}

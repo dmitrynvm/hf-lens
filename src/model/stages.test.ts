@@ -98,3 +98,11 @@ describe('qkvHeads', () => {
     expect(qkvHeads(KIMI_K3, 0)).toEqual({ nh: 96, nKv: 96, dH: 128 })
   })
 })
+
+describe('formulas', () => {
+  it('writes one formula per line', () => {
+    for (const { config: c } of BUILTIN_MODELS)
+      for (const s of [...layerStages(c, 0), ...endStages(c, 'embed'), ...endStages(c, 'head')]) expect(s.math, s.title).not.toMatch(/,\s*\\quad/)
+    expect(stage(GPT_OSS_120B, 0, 'Projection').math.split(' \\\\ ')).toHaveLength(5)
+  })
+})

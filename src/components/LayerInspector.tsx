@@ -1,6 +1,6 @@
 import katex from 'katex'
 import 'katex/dist/katex.min.css'
-import { useId, useMemo, useState } from 'react'
+import { memo, useId, useMemo, useState } from 'react'
 import { tensorKeys, type ScopeTensors, type StageKeys } from '../model/activations'
 import { expertGrid, maskChart } from '../model/blockCharts'
 import type { GptOssConfig } from '../model/config'
@@ -22,8 +22,12 @@ interface Props {
   repo: string
   selected: Target
   route?: LayerRoute
+  /** The step clicked on the diagram or the timeline's lane (1-based), its card marked. */
+  stage?: number
   /** The deployment's KV cache dtype, the type the cache tensors' heads give. */
   kvDtype: KvDtype
+  /** The pointer entered (a step number, 1-based) or left (null) a card: its diagram part lights. */
+  onHoverStage: (stage: number | null) => void
 }
 
 /** The tensors split into attention heads on the Grouping and Scoring cards: queries, keys, values, scores, gathered values, the appended K/V. */
@@ -173,7 +177,8 @@ function RouteTable({ route, k, E }: { route?: LayerRoute; k: number; E: number 
   )
 }
 
-export function LayerInspector({ config, repo, selected, route, kvDtype }: Props) {
+/** Memoized: it renders the deferred selection, so the diagram's frequent re-renders skip it. */
+export const LayerInspector = memo(function LayerInspector({ config, repo, selected, route, stage, kvDtype, onHoverStage }: Props) {
   // The answer lives here, so it survives selection changes and model switches (re-tokenized for the new model); the prompt is fixed.
   const [answer, setAnswer] = useState(EXAMPLE_ANSWER)
   const input = selected === 'embed'
@@ -223,7 +228,8 @@ export function LayerInspector({ config, repo, selected, route, kvDtype }: Props
     <div className="layer-inspector">
       <ol className="layer-stages">
         {stages.map((s, idx) => (
-          <li key={idx} id={`stage-${idx + 1}`} className={`inspector-card layer-stage ${s.kind}`}>
+          <li key={idx} className={`inspector-card layer-stage ${s.kind}${stage === idx + 1 ? ' linked' : ''}`} data-stage={idx + 1}
+            aria-current={stage === idx + 1 ? 'step' : undefined} onPointerEnter={() => onHoverStage(idx + 1)} onPointerLeave={() => onHoverStage(null)}>
             <div className="card-title-row">
               <div className="stage-title">
                 <span className="stage-num">{idx + 1}</span>
@@ -255,4 +261,4 @@ export function LayerInspector({ config, repo, selected, route, kvDtype }: Props
       </ol>
     </div>
   )
-}
+})

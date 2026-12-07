@@ -158,9 +158,10 @@ const REACH_DOWN = SLAB_MAX / 2 + 17
 
 export const LABEL_Y = 17 // group label (18px), top of the diagram
 export const SUBLABEL_Y = 30 // block attention kind under the group label
-export const BRACKET_Y = 36 // bracket under the header: left tick up, right tick down into the group
+export const BAND_Y = 34 // top of a group's attention band, under its sublabel and over its section titles
+export const BAND_H = 8
 const OP_Y_BRANCH = 74
-export const SECTION_TITLE_Y = 54 // baseline of a section title, under the bracket ticks
+export const SECTION_TITLE_Y = 54 // baseline of a section title, under the attention band
 export const SECTION_RULE_Y = 59 // hairline under a section, over its op badges (top 74 - 10.5)
 /** Side of the square step badge in diagram units: 2 px corners, circles stay the ⊕ junctions'. */
 export const STEP_BADGE = 13
@@ -208,7 +209,7 @@ export function axisLength(n: number): number {
 interface SlabSpec { dim: number; outer?: number; name?: string }
 const NAME_GAP = 4 // tensor name baseline over its slab's back edge
 type WeightSpec = Partial<Record<Dtype, number>>
-/** `shape` is the activation's shape for one token (`2880`, `4×5760` for the top-4 experts, empty for the scalar token id); captions prefix the symbolic token axis `T`. `dtype` the weights' storage dtype, or the activation's for weightless ops. */
+/** `shape` is the caption's text after `T×`: the activation's shape for one token (`2880`, `4×5760` for the top-4 experts, empty for the scalar token id); captions prefix the symbolic token axis `T`. `dtype` the weights' storage dtype, or the activation's for weightless ops. */
 interface PartSpec { op: string; slabs: SlabSpec[]; shape: string; dtype: Dtype | 'int64'; experts?: boolean; weights?: WeightSpec }
 /** Tokens in the drawn forward pass: the token axis T, fixed. */
 export const TOKENS = 2
@@ -223,6 +224,7 @@ export function networkLayout(c: GptOssConfig, T: number): NetworkLayout {
   const dH = c.head_dim
   const E = c.num_local_experts
   const k = c.num_experts_per_tok
+  const lineOf = (s: PartSpec) => (s.shape ? `T×${s.shape}` : 'T')
 
   const groups: Group[] = []
   let x = PAD
@@ -230,7 +232,7 @@ export function networkLayout(c: GptOssConfig, T: number): NetworkLayout {
   const opLane = [-Infinity, -Infinity]
   const capLane = [-Infinity, -Infinity]
   /** Caption lines: activation shape over the token axis, then the dtype: of the op's weights, or of its activation (token ids int64, the rest bf16) for weightless ops. */
-  const captionLines = (s: PartSpec): string[] => [`T${s.shape ? `×${s.shape}` : ''}`, s.dtype]
+  const captionLines = (s: PartSpec): string[] => [lineOf(s), s.dtype]
 
   /**
    * Lay parts out left to right from `from`, each preceded by a gap that carries its op label and weight column. A part
@@ -469,6 +471,8 @@ export function networkLayout(c: GptOssConfig, T: number): NetworkLayout {
     } else if (isMiniMax(c) || kimi) {
       // Sigmoid scores; the correction bias only picks the top k; the picked scores are renormalised into the gate weights.
       const R = c.routed_expert_hidden_size ?? H
+      /** The experts' working width: Kimi's latent d_z, else the hidden size. */
+      const z = kimi ? R : H
       const router = isMiniMax(c) ? /^block_sparse_moe\.gate\./ : /^mlp\.gate\.weight$/
       const bias = isMiniMax(c) ? /^block_sparse_moe\.e_score_correction_bias$/ : /^mlp\.gate\.e_score_correction_bias$/
       ffn = [
@@ -476,11 +480,11 @@ export function networkLayout(c: GptOssConfig, T: number): NetworkLayout {
         part('Sigmoid', [vec(E)], `${E}`),
         part('TopK', [vec(k)], `${k}`, bias),
         part('Normalize', [vec(k)], `${k}`),
-        ...(kimi ? [part('Latent_down', [vec(R)], `${R}`, /^mlp\.fc_latent_down\./)] : []),
+        ...(kimi ? [part('Latent_down', [vec(R)], `${z}`, /^mlp\.fc_latent_down\./)] : []),
         part('Gate_up', [heads(k, 2 * I)], `${k}×${2 * I}`, new RegExp(`^${mod}\\.experts\\.w[13]$`), true),
         part(act, [heads(k, I)], `${k}×${I}`),
-        part('Down', [heads(k, R)], `${k}×${R}`, new RegExp(`^${mod}\\.experts\\.w2$`)),
-        part('Weighted sum', [vec(R)], `${R}`),
+        part('Down', [heads(k, R)], `${k}×${z}`, new RegExp(`^${mod}\\.experts\\.w2$`)),
+        part('Weighted sum', [vec(R)], `${z}`),
         ...(kimi ? [part('Latent_up', [vec(H)], `${H}`, /^mlp\.(latent_out_norm|fc_latent_up)\./)] : []),
         ...shared(isMiniMax(c) ? (c.shared_intermediate_size ?? I) : (c.num_shared_experts ?? 1) * I),
         part('Add', [vec(H)], `${H}`),
@@ -597,7 +601,7 @@ export type Wire =
   | { kind: 'stream'; x1: number; x2: number }
   | { kind: 'tap'; x: number }
   | { kind: 'arrow'; points: [number, number][] }
-  | { kind: 'junction'; x: number }
+  | { kind: 'junction'; x: number; stage: number }
 
 /** One beat of the token's path through a group: a part it reaches, or the wires that carry it on (lit together). */
 export type FlowItem = { kind: 'part'; part: Part } | { kind: 'wires'; wires: Wire[] }
@@ -624,9 +628,61 @@ export function flowSequence(g: Group): FlowItem[] {
       arrow([[last.frontX1, BY], [b.joinX, BY], [b.joinX, CY - JUNCTION_R - 1]]),
       // From the previous ⊕'s rim, so no stretch crosses an earlier junction.
       { kind: 'wires', wires: [{ kind: 'stream', x1: i === 0 ? b.tapX : g.branches[i - 1].joinX + JUNCTION_R, x2: b.joinX }] },
-      { kind: 'wires', wires: [{ kind: 'junction', x: b.joinX }] },
+      { kind: 'wires', wires: [{ kind: 'junction', x: b.joinX, stage: b.joinStage }] },
     ]
   })
+}
+
+/** The token's front after beat `it`, in diagram x: a part's right face, or the furthest its wires reach. */
+export function headX(it: FlowItem): number {
+  if (it.kind === 'part') return it.part.x1
+  return Math.max(...it.wires.map((w) => (w.kind === 'stream' ? w.x2 : w.kind === 'arrow' ? w.points[w.points.length - 1][0] : w.kind === 'junction' ? w.x + JUNCTION_R : w.x)))
+}
+
+/** Beats lit up to and including inspector step `stage`: its part, or its branch's ⊕; the first beat if no beat has it. */
+export function beatOfStage(g: Group, items: FlowItem[], stage: number): number {
+  const i = items.findIndex((it) => it.kind === 'part'
+    ? it.part.stage === stage
+    : it.wires.some((w) => w.kind === 'junction' && g.branches.some((b) => b.joinX === w.x && b.joinStage === stage)))
+  return Math.max(1, i + 1)
+}
+
+/** Beats lit when the token's front is at diagram x: every beat whose front `headX` is at or before x, at least 1, at most all. */
+export function beatAtX(items: FlowItem[], x: number): number {
+  const n = items.filter((it) => headX(it) <= x).length
+  return Math.min(items.length, Math.max(1, n))
+}
+
+/** An inspector step on a group's path: a part with an op label, or a branch's ⊕. */
+export type StepMark = { kind: 'part'; part: Part } | { kind: 'join'; branch: Branch }
+
+/** The inspector step a beat completes: a part with an op label, or a branch's ⊕; undefined for arrows, taps, stretches and unlabelled parts. */
+export function stepMarkOf(g: Group, it: FlowItem): StepMark | undefined {
+  if (it.kind === 'part') return it.part.op ? { kind: 'part', part: it.part } : undefined
+  const j = it.wires.find((w) => w.kind === 'junction')
+  const b = j && g.branches.find((x) => x.joinX === j.x)
+  return b ? { kind: 'join', branch: b } : undefined
+}
+
+/** The step of the latest lit beat that has one: a part with an op label, or a ⊕. Arrows and taps keep the one before. */
+export function lastStep(g: Group, lit: FlowItem[]): StepMark | undefined {
+  for (let i = lit.length - 1; i >= 0; i--) {
+    const s = stepMarkOf(g, lit[i])
+    if (s) return s
+  }
+  return undefined
+}
+
+/** A group's path cut at its inspector steps: each step's number and the beats up to and including it. Beats before a step belong to it, so a step's span ends on the beat that lights it; beats after the last step join the last span. */
+export interface StageSpan { stage: number; end: number }
+export function stageSpans(g: Group, items: FlowItem[]): StageSpan[] {
+  const spans: StageSpan[] = []
+  items.forEach((it, i) => {
+    const s = stepMarkOf(g, it)
+    if (s) spans.push({ stage: s.kind === 'part' ? s.part.stage : s.branch.joinStage, end: i + 1 })
+  })
+  if (spans.length) spans[spans.length - 1].end = items.length
+  return spans
 }
 
 /** The two groups outside the decoder stack. */

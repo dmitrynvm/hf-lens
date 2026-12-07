@@ -1,0 +1,93 @@
+/*
+ * Solarized — Solarized light / Solarized dark.
+ * Source: https://ethanschoonover.com/solarized/ (the palette table and its light/dark rebase rules).
+ * Derivations (color-mix in oklab of palette colours): Solarized has 8 neutrals only, so --hairline is base1/base01 50% into
+ * base2/base02; --line-hover is blue 85% into base03 (light) / base3 (dark); the washes are the hue 14% into the paper;
+ * light text tokens (--now-line, --*-text, --fail) are the hue mixed into base03 until they reach 3:1 / 4.5:1 on base3, dark
+ * ones into base3 on base03. The band is base02 with base2 text in both modes (blue gives white text only 3.4:1).
+ * --on-line is 3.41:1 (base3 on blue) light, 4.08:1 dark.
+ * Data colours: validate_palette.js, all pairs vs --paper: worst ΔE 6.8 light, 6.8 dark (orange vs green, deutan); vs
+ * --line/--now/--fail: 3.4 light, 3.4 dark (green vs yellow, protan). Below the floor and accepted: Solarized has one orange,
+ * one green and one yellow at near-equal lightness by design; red for --sliding (ΔE 10.0) would duplicate --fail.
+ * bf16 fails the chroma floor by design; pale light fills need contrast relief.
+ * Harmonized (hf-lens): surfaces on Radix's step ladder (light: page 1.05, sidebar 1.14, wells 1.22, hairline 1.41 vs the field; dark: wells 1.07, sidebar 1.19, field 1.31, hairline 1.65 vs the page); diagram washes at Radix step 3's tint (light 1.07:1, dark 1.24:1 on the page, in the data colour's hue); control edges, frames and wires ≥ 3:1 on every surface and wash (WCAG 1.4.11); text ≥ 4.6:1; accent ≥ 3:1 with ≥ 4.5:1 text on it. Values off the palette are oklab mixes of its own colours (or of tokens derived from them), marked "derived".
+ */
+:root[data-palette='solarized'] {
+  --paper: color-mix(in oklab, #073642 2.5%, #fdf6e3); /* derived: base02 2.5% into base3 */
+  --chrome: #eee8d5; /* base2 */
+  --field: #fdf6e3; /* base3 */
+  --track: color-mix(in oklab, #073642 10%, #fdf6e3); /* derived: base02 10% into base3 */
+  --hairline: color-mix(in oklab, #073642 17%, #fdf6e3); /* derived: base02 17% into base3 */
+  --field-edge: color-mix(in oklab, #93a1a1 73%, #073642); /* derived: base1 73% into base02 */
+  --muted: color-mix(in oklab, #586e75 87%, #073642); /* derived: base01 87% into base02 */
+  --ink: #073642; /* base02 */
+  --line: color-mix(in oklab, #268bd2 76.5%, #073642); /* derived: blue 76.5% into base02 */
+  --line-hover: color-mix(in oklab, #268bd2 63.5%, #073642); /* derived: blue 63.5% into base02 */
+  --on-line: #fdf6e3; /* base3 */
+  --now: #b58900; /* yellow */
+  --now-line: color-mix(in oklab, #b58900 89%, #073642); /* derived: yellow 89% into base02 */
+  --now-ink: #002b36; /* base03 */
+  --now-wash: color-mix(in oklab, #b58900 14%, #fdf6e3); /* derived: yellow 14% into base3 */
+  --band: #073642; /* base02 */
+  --band-ink: #eee8d5; /* base2 */
+  --band-muted: #93a1a1; /* base1 */
+  --sliding: #cb4b16; /* orange */
+  --full: #2aa198; /* cyan */
+  --bf16: #586e75; /* base01 */
+  --mxfp4: #6c71c4; /* violet */
+  --mxfp8: #d33682; /* magenta */
+  --nvfp4: #859900; /* green */
+  --sliding-wash: oklch(from #cb4b16 0.941 0.037 h); /* derived: orange's hue at the wash lightness (1.07:1 on --paper) and chroma */
+  --full-wash: oklch(from #2aa198 0.932 0.026 h); /* derived: cyan's hue at the wash lightness (1.07:1 on --paper) and chroma */
+  --bf16-wash: #eee8d5; /* base2 */
+  --cell: color-mix(in oklab, #073642 21.5%, #fdf6e3); /* derived: base02 21.5% into base3 */
+  --frame: color-mix(in oklab, #839496 84%, #073642); /* derived: base0 84% into base02 */
+  --wire: color-mix(in oklab, #93a1a1 78%, #073642); /* derived: base1 78% into base02 */
+  --sliding-text: color-mix(in oklab, #cb4b16 80%, #073642); /* derived: orange 80% into base02 */
+  --full-text: color-mix(in oklab, #2aa198 58%, #073642); /* derived: cyan 58% into base02 */
+  --bf16-text: color-mix(in oklab, #586e75 95%, #073642); /* derived: base01 95% into base02 */
+  --mxfp4-text: color-mix(in oklab, #6c71c4 77%, #073642); /* derived: violet 77% into base02 */
+  --mxfp8-text: color-mix(in oklab, #d33682 80.5%, #073642); /* derived: magenta 80.5% into base02 */
+  --nvfp4-text: color-mix(in oklab, #859900 59%, #073642); /* derived: green 59% into base02 */
+  --fail: color-mix(in oklab, #073642 19.5%, #dc322f); /* derived: base02 19.5% into red */
+}
+
+:root[data-palette='solarized'][data-theme='dark'] {
+  --paper: #002b36; /* base03 */
+  --chrome: color-mix(in oklab, #eee8d5 7.5%, #002b36); /* derived: base2 7.5% into base03 */
+  --field: color-mix(in oklab, #eee8d5 11.5%, #002b36); /* derived: base2 11.5% into base03 */
+  --track: color-mix(in oklab, #eee8d5 3%, #002b36); /* derived: base2 3% into base03 */
+  --hairline: color-mix(in oklab, #eee8d5 20%, #002b36); /* derived: base2 20% into base03 */
+  --field-edge: color-mix(in oklab, #586e75 81%, #fdf6e3); /* derived: base01 81% into base3 */
+  --muted: color-mix(in oklab, #fdf6e3 20%, #839496); /* derived: base3 20% into base0 */
+  --ink: color-mix(in oklab, #eee8d5 46%, #fdf6e3); /* derived: base2 46% into base3 */
+  --line: color-mix(in oklab, #268bd2 82%, #fdf6e3); /* derived: blue 82% into base3 */
+  --line-hover: color-mix(in oklab, #268bd2 70%, #fdf6e3); /* derived: blue 70% into base3 */
+  --on-line: #073642; /* base02 */
+  --now: #b58900; /* yellow */
+  --now-line: #b58900; /* yellow */
+  --now-ink: #002b36; /* base03 */
+  --now-wash: color-mix(in oklab, #b58900 14%, #002b36); /* derived: yellow 14% into base03 */
+  --band: #073642; /* base02 */
+  --band-ink: #eee8d5; /* base2 */
+  --band-muted: #93a1a1; /* base1 */
+  --sliding: #cb4b16; /* orange */
+  --full: #2aa198; /* cyan */
+  --bf16: #657b83; /* base00 */
+  --mxfp4: #6c71c4; /* violet */
+  --mxfp8: #d33682; /* magenta */
+  --nvfp4: #859900; /* green */
+  --sliding-wash: oklch(from #cb4b16 0.335 0.045 h); /* derived: orange's hue at the wash lightness (1.24:1 on --paper) and chroma */
+  --full-wash: oklch(from #2aa198 0.328 0.038 h); /* derived: cyan's hue at the wash lightness (1.24:1 on --paper) and chroma */
+  --bf16-wash: color-mix(in oklab, #eee8d5 3%, #002b36); /* derived: base2 3% into base03 */
+  --cell: color-mix(in oklab, #eee8d5 27.5%, #002b36); /* derived: base2 27.5% into base03 */
+  --frame: color-mix(in oklab, #586e75 77%, #fdf6e3); /* derived: base01 77% into base3 */
+  --wire: color-mix(in oklab, #657b83 90%, #fdf6e3); /* derived: base00 90% into base3 */
+  --sliding-text: color-mix(in oklab, #fdf6e3 38.5%, #cb4b16); /* derived: base3 38.5% into orange */
+  --full-text: color-mix(in oklab, #fdf6e3 20%, #2aa198); /* derived: base3 20% into cyan */
+  --bf16-text: color-mix(in oklab, #fdf6e3 20%, #839496); /* derived: base3 20% into base0 */
+  --mxfp4-text: color-mix(in oklab, #fdf6e3 36%, #6c71c4); /* derived: base3 36% into violet */
+  --mxfp8-text: color-mix(in oklab, #fdf6e3 38.5%, #d33682); /* derived: base3 38.5% into magenta */
+  --nvfp4-text: color-mix(in oklab, #eee8d5 24.5%, #859900); /* derived: base2 24.5% into green */
+  --fail: color-mix(in oklab, #fdf6e3 39%, #dc322f); /* derived: base3 39% into red */
+}

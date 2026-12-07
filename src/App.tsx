@@ -1,22 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AddModelForm } from './components/AddModel'
+import { CompareDialog } from './components/CompareDialog'
 import { ConfigDialog } from './components/ConfigDialog'
 import { KvFields } from './components/KvFields'
 import { Icon } from './components/Icon'
 import { HoverTip } from './components/HoverTip'
 import { LayerDetail } from './components/LayerStack'
 import { Logo } from './components/Logo'
-import { NetworkView, type DiagramMode } from './components/NetworkView'
+import { NetworkView } from './components/NetworkView'
 import { TokenFlowControls } from './components/TokenFlowControls'
-import { advanceFlow, seekFlow, stepMs, type FlowState } from './flow'
+import { TourPanel } from './components/TourPanel'
+import { advanceFront, Front, FRONT_SPEED, frontOf, inspectFlow, nudgeFlow, placeFlow, playFlow, positionAt, type FlowState, type StepPath } from './flow'
 import { BUILTIN_MODELS, DEFAULT_MODEL, findModel, type ModelEntry } from './model/config'
 import { contextStops, defaultKvDtype, KV_DTYPES, SEQ_STOPS, type KvDtype, type KvSetup } from './model/kvcache'
 import { loadCustomModels, saveCustomModels } from './model/hub'
 import { headerFacts } from './model/facts'
-import { flowSequence, groupForStep, isEnd, networkLayout, TOKENS, type End, type Target } from './model/network'
+import { flowSequence, headX, isEnd, networkLayout, stageSpans, TOKENS, type End, type Target } from './model/network'
 import { paramBreakdown } from './model/params'
 import { simulateRouting } from './model/routing'
-import { applyTheme, initialTheme, saveTheme, type Theme } from './theme'
+import { chapterStart, type TourChapter } from './model/tour'
+import { applyPalette, applyTheme, initialTheme, savePalette, saveTheme, storedPalette, type Theme } from './theme'
+import { PALETTE_GROUPS, PALETTES } from './themes'
 
 interface HashState {
   /** `ModelEntry.id` of a listed model. */
@@ -26,8 +30,6 @@ interface HashState {
   layer: number
   /** Selected end of the network; `layer` keeps the last decoder layer. */
   end: End | null
-  /** Architecture diagram mode (`mode=layer`); Network when missing or invalid. */
-  mode: DiagramMode
   /** Tokens of context the KV cache is sized for (`ctx=`); null for the model's max_position_embeddings. */
   ctx: number | null
   /** KV cache element format (`kv=`); null for the model's default (`defaultKvDtype`). */
@@ -55,7 +57,6 @@ function parseHash(models: readonly ModelEntry[]): HashState {
     config: p.get('view') === 'config',
     layer: layer < entry.config.num_hidden_layers ? layer : 0,
     end: isEnd(layerParam) ? layerParam : null,
-    mode: p.get('mode') === 'layer' ? 'layer' : 'network',
     ctx: ctx < entry.config.max_position_embeddings && contextStops(entry.config.max_position_embeddings).includes(ctx) ? ctx : null,
     kvDtype: kvParam !== defaultKvDtype(entry.config) ? kvParam : null,
     seqs: SEQ_STOPS.includes(seqsParam) ? seqsParam : 1,
@@ -63,7 +64,7 @@ function parseHash(models: readonly ModelEntry[]): HashState {
 }
 
 const hashOf = (s: HashState) =>
-  `#model=${s.model}${s.config ? '&view=config' : ''}&layer=${s.end ?? s.layer}${s.mode === 'layer' ? '&mode=layer' : ''}${s.ctx !== null ? `&ctx=${s.ctx}` : ''}${s.kvDtype !== null ? `&kv=${s.kvDtype}` : ''}${s.seqs !== 1 ? `&seqs=${s.seqs}` : ''}`
+  `#model=${s.model}${s.config ? '&view=config' : ''}&layer=${s.end ?? s.layer}${s.ctx !== null ? `&ctx=${s.ctx}` : ''}${s.kvDtype !== null ? `&kv=${s.kvDtype}` : ''}${s.seqs !== 1 ? `&seqs=${s.seqs}` : ''}`
 
 /** Simulated routing is seeded so every load, link and screenshot shows the same experts. */
 const ROUTING_SEED = 42
@@ -74,21 +75,17 @@ const THEME_OPTIONS = [
   { theme: 'dark', label: 'Dark theme', icon: 'moon' },
 ] as const
 
-/** The Controls header's diagram-mode toggles, in display order. */
-const MODE_OPTIONS = [
-  { mode: 'network', label: 'Network view', icon: 'network' },
-  { mode: 'layer', label: 'Layer view', icon: 'layer' },
-] as const
-
 export default function App() {
   const [models, setModels] = useState<readonly ModelEntry[]>(() => [...BUILTIN_MODELS, ...loadCustomModels()])
   const [initial] = useState(() => parseHash(models))
   const [model, setModel] = useState(initial.model)
   const [configOpen, setConfigOpen] = useState(initial.config)
+  const [compareOpen, setCompareOpen] = useState(false)
+  /** The guided tour replaces the sidebar's layer detail; Space continues it. */
+  const [tour, setTour] = useState(false)
   const [selectedLayer, setSelectedLayer] = useState(initial.layer)
   const [selectedEnd, setSelectedEnd] = useState(initial.end)
   const selected: Target = selectedEnd ?? selectedLayer
-  const [mode, setMode] = useState(initial.mode)
   const [ctx, setCtx] = useState(initial.ctx)
   const [kvDtype, setKvDtype] = useState(initial.kvDtype)
   const [seqs, setSeqs] = useState(initial.seqs)
@@ -99,6 +96,12 @@ export default function App() {
     setTheme(t)
     saveTheme(t)
   }
+  const [palette, setPalette] = useState(storedPalette)
+  useEffect(() => applyPalette(palette), [palette])
+  const pickPalette = (id: string) => {
+    setPalette(id)
+    savePalette(id)
+  }
   const select = useCallback((t: Target) => {
     if (typeof t === 'number') {
       setSelectedLayer(t)
@@ -107,9 +110,9 @@ export default function App() {
       setSelectedEnd(t)
     }
   }, [])
-  const [flow, setFlow] = useState<FlowState>({ playing: false, step: null })
-  /** The sidebar element under the play controls that NetworkView portals its timeline into. */
-  const [timelineSlot, setTimelineSlot] = useState<HTMLDivElement | null>(null)
+  const [flow, setFlow] = useState<FlowState>({ playing: false, step: null, beat: 1 })
+  /** Playback repeats the token's group instead of moving on. */
+  const [loop, setLoop] = useState(false)
   /** The sidebar, whose buttons HoverTip names on hover. */
   const [sidebarEl, setSidebarEl] = useState<HTMLElement | null>(null)
   const [addOpen, setAddOpen] = useState(false)
@@ -120,11 +123,25 @@ export default function App() {
     [ctx, kvDtype, seqs, config],
   )
   const L = config.num_hidden_layers
-  /** A click on a layer or end (diagram or timeline): select it, and make it where the token starts (or, playing, jump there). */
-  const pick = useCallback((t: Target) => {
+  /** The flow step a layer or end stands for: the embedding -1, lm_head L. */
+  const stepOf = useCallback((t: Target) => (t === 'embed' ? -1 : t === 'head' ? L : t), [L])
+  /** A click on a group, or a Cmd/Ctrl-click on one of its steps (a link to its card): select it. The token stays where it is, paused if it was playing; with none on the diagram, Play then starts from it. */
+  const inspect = useCallback((t: Target) => {
     select(t)
-    setFlow((f) => seekFlow(f, t === 'embed' ? -1 : t === 'head' ? L : t))
-  }, [select, L])
+    setFlow((f) => inspectFlow(f, stepOf(t)))
+  }, [select, stepOf])
+  /** The timeline clicked or scrubbed: select its layer or end and put the token on that beat of its path, playing or paused. */
+  const place = useCallback((t: Target, beat: number) => {
+    select(t)
+    setFlow((f) => placeFlow(f, stepOf(t), beat))
+  }, [select, stepOf])
+  /** A click on a step on the diagram: select its layer or end and play from that beat of its path. */
+  const play = useCallback((t: Target, beat: number) => {
+    select(t)
+    setFlow((f) => playFlow(f, stepOf(t), beat))
+  }, [select, stepOf])
+  /** Pause / resume in place, around a timeline drag. */
+  const setPlaying = useCallback((playing: boolean) => setFlow((f) => ({ ...f, playing })), [])
   const name = entry.name
   /** Picking another model in the sidebar starts over at its first block, its longest context and its default KV dtype; a hash link keeps what it names. */
   const switchModel = (id: string) => {
@@ -145,18 +162,81 @@ export default function App() {
   const routes = useMemo(() => simulateRouting(config, ROUTING_SEED), [config])
   const layout = useMemo(() => networkLayout(config, TOKENS), [config])
 
-  // Each step lasts as long as its group's path takes to light, beat by beat, plus the hold before the next group.
-  const nowGroup = flow.step === null ? undefined : groupForStep(layout.groups, flow.step, L)
-  const nowMs = stepMs(nowGroup ? flowSequence(nowGroup).length : 0)
+  const pathLengths = useMemo(() => layout.groups.map((g) => flowSequence(g).length), [layout])
+  /** Beats of a flow step's path; groups run embed, L0…, head, so a step's group is `step + 1`. */
+  const beatsOf = useCallback((step: number) => pathLengths[step + 1], [pathLengths])
+  /** Beats lighting each flow step's inspector steps (its stageSpans' ends), or its last beat when it has none. */
+  const stageEndsByGroup = useMemo(() => layout.groups.map((g) => {
+    const items = flowSequence(g)
+    const spans = stageSpans(g, items)
+    return spans.length ? spans.map((s) => s.end) : [items.length]
+  }), [layout])
+  const stageEnds = useCallback((step: number) => stageEndsByGroup[step + 1], [stageEndsByGroup])
+
+  /** The token stands on lm_head's last step: the tour's Continue finishes it. */
+  const lastEnds = stageEnds(L)
+  const atEnd = flow.step === L && flow.beat >= lastEnds[lastEnds.length - 1]
+  /** Start the tour idle, before the embedding: the first Continue lights the embedding's first step. */
+  const startTour = () => {
+    setFlow({ playing: false, step: null, beat: 1 })
+    setTour(true)
+  }
+  const tourNext = () => (atEnd ? setTour(false) : setFlow((f) => nudgeFlow(f, 1, L, stageEnds)))
+  const tourBack = () => setFlow((f) => nudgeFlow(f, -1, L, stageEnds))
+  const tourJump = (ch: TourChapter) => {
+    const { step, stageNo } = chapterStart(config, ch)
+    setFlow({ playing: false, step, start: step, beat: stageEnds(step)[stageNo - 1] })
+  }
+  /** t starts or ends the tour: the key handler, registered once, reads the latest through this ref. */
+  const tourKey = useRef(() => {})
+  useLayoutEffect(() => void (tourKey.current = () => (tour ? setTour(false) : startTour())))
+  /** ↑ / ↓ step to the previous / next theme in the Theme select's order, wrapping round: the key handler, registered once, reads the latest through this ref. */
+  const paletteKey = useRef<(dir: 1 | -1) => void>(() => {})
+  useLayoutEffect(() => void (paletteKey.current = (dir) => {
+    const i = PALETTES.findIndex((p) => p.id === palette)
+    pickPalette(PALETTES[(i + dir + PALETTES.length) % PALETTES.length].id)
+  }))
+
+  /** Each flow step's path on the diagram, for the front: its group's span and its beats' fronts. */
+  const paths = useMemo<StepPath[]>(() => layout.groups.map((g) => ({ x0: g.x0, x1: g.x1, heads: flowSequence(g).map(headX) })), [layout])
+  const [front] = useState(() => new Front())
+  /** The flow position the front was last put at or swept to: a flow state that differs came from outside. */
+  const frontAt = useRef<{ step: number | null; beat: number }>({ step: null, beat: 1 })
+  // An outside move (Play, a pick, a scrub, a nudge) puts the front where the token now stands; Pause leaves it mid-way.
+  useLayoutEffect(() => {
+    front.setPlaying(flow.playing)
+    const at = frontAt.current
+    if (flow.step === at.step && flow.beat === at.beat) return
+    frontAt.current = { step: flow.step, beat: flow.beat }
+    if (flow.step !== null) front.set(frontOf(paths, flow.step, flow.beat, flow.playing && flow.beat === 1))
+  }, [flow, paths, front])
+  // While playing, the front sweeps on at FRONT_SPEED every frame; the flow state follows only when the front begins a
+  // beat or a step, or wraps back (a loop), so React renders once per beat while the lit path, the camera and the
+  // playhead move every frame.
   useEffect(() => {
     if (!flow.playing) return
-    const id = setTimeout(() => setFlow((f) => advanceFlow(f, L)), nowMs)
-    return () => clearTimeout(id)
-  }, [flow.playing, flow.step, nowMs, L])
+    let last = performance.now()
+    let raf = requestAnimationFrame(function sweep(t) {
+      // A long gap (a hidden tab) resumes where it left off instead of jumping ahead.
+      const dt = Math.min(Math.max(0, t - last), 100)
+      last = t
+      const at = frontAt.current
+      const x = advanceFront(paths, front.x, FRONT_SPEED * dt, loop && at.step !== null ? at.step : undefined)
+      const wrapped = x < front.x
+      front.set(x)
+      const pos = positionAt(paths, x)
+      if (wrapped || pos.step !== at.step || pos.beat > at.beat) {
+        frontAt.current = pos
+        setFlow((f) => ({ ...f, step: pos.step, beat: pos.beat }))
+      }
+      raf = requestAnimationFrame(sweep)
+    })
+    return () => cancelAnimationFrame(raf)
+  }, [flow.playing, paths, front, loop])
 
   useEffect(() => {
-    history.replaceState(null, '', hashOf({ model, config: configOpen, layer: selectedLayer, end: selectedEnd, mode, ctx, kvDtype, seqs }))
-  }, [model, configOpen, selectedLayer, selectedEnd, mode, ctx, kvDtype, seqs])
+    history.replaceState(null, '', hashOf({ model, config: configOpen, layer: selectedLayer, end: selectedEnd, ctx, kvDtype, seqs }))
+  }, [model, configOpen, selectedLayer, selectedEnd, ctx, kvDtype, seqs])
 
   useEffect(() => {
     document.title = `${name} · hf-lens`
@@ -170,7 +250,6 @@ export default function App() {
       setConfigOpen(next.config)
       setSelectedLayer(next.layer)
       setSelectedEnd(next.end)
-      setMode(next.mode)
       setCtx(next.ctx)
       setKvDtype(next.kvDtype)
       setSeqs(next.seqs)
@@ -180,11 +259,20 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [models])
 
-  // [ toggles the sidebar and c the config.json dialog, except while typing in a field.
+  // [ toggles the sidebar, c the config.json dialog, m the model comparison and t the tour, and ↑ / ↓ (held, they repeat)
+  // step through the themes, except while typing in a field. ↑ / ↓ leave alone the controls that take them themselves:
+  // selects, sliders, and anything that already handled them (the timeline).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
-      if ((e.target as HTMLElement | null)?.closest('input, textarea, [contenteditable]')) return
+      if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+      const el = e.target as HTMLElement | null
+      if (el?.closest('input, textarea, [contenteditable]')) return
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !e.defaultPrevented && !el?.closest('select, [role="slider"]')) {
+        e.preventDefault()
+        paletteKey.current(e.key === 'ArrowUp' ? -1 : 1)
+        return
+      }
+      if (e.repeat) return
       if (e.key === '[') {
         e.preventDefault()
         setSidebarCollapsed((c) => !c)
@@ -193,6 +281,16 @@ export default function App() {
       if (e.key === 'c') {
         e.preventDefault()
         setConfigOpen((o) => !o)
+        return
+      }
+      if (e.key === 'm') {
+        e.preventDefault()
+        setCompareOpen((o) => !o)
+        return
+      }
+      if (e.key === 't') {
+        e.preventDefault()
+        tourKey.current()
       }
     }
     window.addEventListener('keydown', onKey)
@@ -204,13 +302,13 @@ export default function App() {
   if (model !== prevModel) {
     setPrevModel(model)
     setSelectedLayer((l) => Math.min(l, L - 1))
-    setFlow({ playing: false, step: null })
+    setFlow({ playing: false, step: null, beat: 1 })
   }
 
-  // Selection follows the token everywhere it goes: the embedding (step -1), each layer, lm_head (step L).
-  const [prevStep, setPrevStep] = useState(flow.step)
-  if (flow.step !== prevStep) {
-    setPrevStep(flow.step)
+  // Selection follows every move of the token (a beat, a step, a nudge, a scrub): the embedding (step -1), each layer, lm_head (step L). A diagram click selects without moving it, and pausing is no move.
+  const [prevAt, setPrevAt] = useState(flow)
+  if (flow.step !== prevAt.step || flow.beat !== prevAt.beat) {
+    setPrevAt(flow)
     if (flow.step !== null) select(flow.step < 0 ? 'embed' : flow.step >= L ? 'head' : flow.step)
   }
 
@@ -233,15 +331,7 @@ export default function App() {
           <div className="sidebar-header">
             <span className="sidebar-title">Controls</span>
             <div className="sidebar-header-actions">
-              <div className="mode-switch" role="group" aria-label="Diagram mode">
-                {MODE_OPTIONS.map((o) => (
-                  <button key={o.mode} type="button" className="mode-option" aria-label={o.label} data-tip={o.label}
-                    aria-pressed={mode === o.mode} onClick={() => setMode(o.mode)}>
-                    <Icon name={o.icon} />
-                  </button>
-                ))}
-              </div>
-              <div className="theme-switch" role="group" aria-label="Theme">
+              <div className="theme-switch" role="group" aria-label="Light or dark">
                 {THEME_OPTIONS.map((o) => (
                   <button
                     key={o.theme}
@@ -258,7 +348,7 @@ export default function App() {
               </div>
             </div>
           </div>
-          <section className="form" aria-label="Model and token flow">
+          <section className="form" aria-label="Model, KV cache and theme">
             <div className="field">
               <label className="field-label" htmlFor="model">Model</label>
               {/* The model and what acts on it: its config.json, and adding another. */}
@@ -272,7 +362,7 @@ export default function App() {
                       e.currentTarget.blur()
                     }}
                     onKeyDown={(e) => {
-                      if (e.code === 'Space' || e.key === 'Enter') e.currentTarget.blur()
+                      if (e.code === 'Space') e.currentTarget.blur()
                     }}
                   >
                     {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
@@ -300,6 +390,17 @@ export default function App() {
                 >
                   <Icon name="add" />
                 </button>
+                <button
+                  type="button"
+                  className="button-secondary button-icon-only model-button"
+                  aria-label="Compare models"
+                  aria-haspopup="dialog"
+                  aria-keyshortcuts="m"
+                  data-tip="Compare models on one scale (m)"
+                  onClick={() => setCompareOpen(true)}
+                >
+                  <Icon name="compare" />
+                </button>
               </div>
             </div>
             {addOpen && <AddModelForm models={models} onAdd={addModel} onClose={() => setAddOpen(false)} />}
@@ -308,12 +409,43 @@ export default function App() {
               onCtx={setCtx} onSeqs={setSeqs}
               onDtype={(d) => setKvDtype(d === defaultKvDtype(config) ? null : d)}
             />
-            <div className="form-actions">
-              <TokenFlowControls flow={flow} setFlow={setFlow} config={config} />
+            <div className="field">
+              <label className="field-label" htmlFor="palette">Theme (↑ ↓)</label>
+              <div className="field-input">
+                <select
+                  id="palette"
+                  aria-keyshortcuts="ArrowUp ArrowDown"
+                  value={palette}
+                  onChange={(e) => {
+                    pickPalette(e.target.value)
+                    e.currentTarget.blur()
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.code === 'Space') e.currentTarget.blur()
+                  }}
+                >
+                  {PALETTE_GROUPS.map((g) => (
+                    <optgroup key={g} label={g}>
+                      {PALETTES.filter((p) => p.group === g).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                    </optgroup>
+                  ))}
+                </select>
+              </div>
             </div>
-            <div ref={setTimelineSlot} />
           </section>
-          <LayerDetail config={config} selected={selected} flowStep={flow.step} routes={routes} />
+          {tour
+            ? (
+                <TourPanel
+                  config={config} name={name} groups={layout.groups} flow={flow}
+                  onNext={tourNext} onBack={tourBack} onJump={tourJump} atEnd={atEnd} onClose={() => setTour(false)}
+                />
+              )
+            : (
+                <>
+                  <button type="button" className="button-secondary tour-button" aria-keyshortcuts="t" onClick={startTour}>Take the tour (t)</button>
+                  <LayerDetail config={config} selected={selected} flowStep={flow.step} routes={routes} />
+                </>
+              )}
         </div>
         {/* One control that never unmounts, so focus and position survive the toggle; it rides the sidebar's top-right edge and stays in the 44 px rail when collapsed. */}
         <button
@@ -334,12 +466,20 @@ export default function App() {
       <main className="main">
         <div className="view">
           <NetworkView
-            config={config} layout={layout} modelName={name} repo={entry.repo} routes={routes} selected={selected} flowStep={flow.step} onSelect={pick} timelineSlot={timelineSlot}
-            mode={mode} kv={kv}
+            config={config} layout={layout} modelName={name} repo={entry.repo} routes={routes} selected={selected} flow={flow} front={front}
+            onSelect={inspect} onPlay={play} onPlace={place} onPlaying={setPlaying}
+            transport={
+              <TokenFlowControls
+                flow={flow} setFlow={setFlow} config={config} beatsOf={beatsOf} stageEnds={stageEnds} loop={loop} setLoop={setLoop}
+                onSpace={tour ? tourNext : undefined}
+              />
+            }
+            kv={kv}
           />
         </div>
       </main>
       {configOpen && <ConfigDialog model={entry} onClose={() => setConfigOpen(false)} />}
+      {compareOpen && <CompareDialog models={models} current={model} onPick={switchModel} onClose={() => setCompareOpen(false)} />}
     </div>
   )
 }

@@ -1,3 +1,5 @@
+import { DEFAULT_PALETTE, PALETTES } from './themes'
+
 export type Theme = 'light' | 'dark'
 
 /** localStorage key of the theme picked in Controls. The inline script in index.html reads it too. */
@@ -17,4 +19,19 @@ export const initialTheme = (): Theme =>
 
 export const applyTheme = (t: Theme) => {
   document.documentElement.dataset.theme = t
+}
+
+/** localStorage key of the colour theme (palette) picked in Controls. The inline script in index.html reads it too. */
+const PALETTE_KEY = 'gpt-oss.palette'
+
+/** The palette picked in Controls, or Radix (the default) before the first pick or for an id no longer listed. */
+export function storedPalette(storage: Pick<Storage, 'getItem'> = localStorage): string {
+  const p = storage.getItem(PALETTE_KEY)
+  return PALETTES.some((x) => x.id === p) ? p! : DEFAULT_PALETTE
+}
+
+export const savePalette = (id: string, storage: Pick<Storage, 'setItem'> = localStorage) => storage.setItem(PALETTE_KEY, id)
+
+export const applyPalette = (id: string) => {
+  document.documentElement.dataset.palette = id
 }

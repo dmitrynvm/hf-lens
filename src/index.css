@@ -14,42 +14,55 @@
   --type-title: 24px; /* section titles */
   --token-chip-h: 40px; /* metered token chips, and what lines up with them: the prompt box, the vector strips */
 
-  --paper: oklch(0.985 0.003 255);
-  --chrome: oklch(0.962 0.006 255);
-  --field: oklch(1 0 0);
-  --track: oklch(0.93 0.008 255);
-  --hairline: oklch(0.9 0.008 255);
-  --field-edge: oklch(0.64 0.015 255);
-  --muted: oklch(0.5 0.02 255);
-  --ink: oklch(0.24 0.02 255);
-  --line: oklch(0.52 0.15 255);
-  --line-hover: oklch(0.46 0.15 255);
-  --on-line: oklch(1 0 0);
-  --hover: oklch(0.52 0.15 255 / 0.06);
+  /* The palette is Radix Colors (radix-ui.com/colors, @radix-ui/colors 3.0, sRGB), light and dark scales, each step in
+     its Radix role: 1–4 backgrounds, 6–7 borders, 9–10 solid fills, 11 coloured text, 12 high-contrast text. Neutrals
+     are Slate; interaction Blue; "now" Yellow; errors Red.
+     Every theme (src/themes) keeps this surface ladder, Radix's own step contrasts: light, page 1.05, sidebar 1.14,
+     wells 1.22, hairline 1.41 and cells 1.57 against the white field (cards, inputs: the raised layer); dark, wells
+     1.07, sidebar 1.19, field 1.31, hairline 1.65, cells 2.04 against the page (the darkest layer; raised is lighter).
+     Control edges, frames and wires reach 3:1 on every surface and diagram wash (WCAG 1.4.11), text 4.6:1, the accent
+     3:1, and text on the accent 4.5:1 (the accent keeps its brightness: here blue-10 takes dark slate-12 text). */
+  --paper: #f9f9fb; /* slate-2 */
+  --chrome: #f0f0f3; /* slate-3 */
+  --field: #ffffff;
+  --track: #e8e8ec; /* slate-4 */
+  --hairline: #d9d9e0; /* slate-6 */
+  --field-edge: #80838d; /* slate-10 */
+  --muted: #60646c; /* slate-11 */
+  --ink: #1c2024; /* slate-12 */
+  --line: #0588f0; /* blue-10: blue-9 is 2.9:1 on slate-3 */
+  --line-hover: #0090ff; /* blue-9: lighter, as its slate-12 text needs */
+  --on-line: #1c2024; /* slate-12: 4.5:1 on blue-10, where white is 3.6:1 */
+  --hover: color-mix(in srgb, var(--line) 8%, transparent);
   /* The one selection look, everywhere (the diagram's selector, the theme toggle's fill): --line, nothing else; text
      and fill stay as they are. Hover never draws it. */
-  --now: oklch(0.86 0.17 92);
-  /* "Now" as a line or text: the yellow vanishes on paper, so light themes draw it in a golden ochre (3:1 on paper,
-     clear of sliding orange); fills keep --now. */
-  --now-line: oklch(0.67 0.155 85);
-  --now-ink: oklch(0.24 0.02 255);
-  --now-wash: oklch(0.95 0.06 95);
+  --now: #ffe629; /* yellow-9 */
+  /* "Now" as a line or text: the yellow vanishes on paper, so light themes draw it in yellow-11; fills keep --now. */
+  --now-line: #9e6c00; /* yellow-11 */
+  --now-ink: #1c2024; /* slate-12: yellow-9 takes dark text in both themes */
+  --now-wash: #fffab8; /* yellow-3 */
   /* Every --now line (the token's wires, part outlines, the lens cursor) is this one thin width. */
   --now-stroke: 1.5;
-  --band: oklch(0.48 0.13 252);
-  --band-ink: oklch(1 0 0);
-  --band-muted: oklch(0.9 0.04 250);
+  /* The header: blue-11, the darkest solid blue white text reads on (4.8:1; blue-9 gives 3.3). */
+  --band: #0d74ce; /* blue-11 */
+  --band-ink: #ffffff;
+  --band-muted: #d5efff; /* blue-4 */
 
-  /* Domain colours: attention type and storage dtype, from the Okabe–Ito set (colour-blind safe, one categorical
-     palette for both themes, so a hue means the same thing on paper and at night). The canvas tiers carry the theme;
-     these stay put. bf16 is the one near-neutral, a blue-grey, since most weights are bf16 and the rest should stand
-     out against it. */
-  --sliding: #e69f00; /* orange */
-  --full: #56b4e9; /* sky blue */
-  --bf16: oklch(0.62 0.035 250); /* blue-grey */
-  --mxfp4: #009e73; /* bluish green */
-  --mxfp8: #cc79a7; /* reddish purple */
-  --nvfp4: #d55e00; /* vermillion */
+  /* Domain colours: attention type and storage dtype. Families: attention a warm/cool pair, sliding Orange against
+     full Teal; the MX formats one Plum, bit width as lightness (mxfp4 light, mxfp8 deep); nvfp4 Grass, NVIDIA's green;
+     bf16, which most weights are, the neutral Slate base. Steps snapped from 9 until the dataviz skill's
+     validate_palette.js passes against --paper, all pairs: worst protan/deutan ΔE 20.0 light, 18.4 dark (≥ 12), and
+     ≥ 16 against --line, --now and --fail in light. Re-run it when changing any of these. */
+  --sliding: #ef5f00; /* orange-10 */
+  --full: #008573; /* teal-11 */
+  --bf16: #b9bbc6; /* slate-8 */
+  --mxfp4: #cf91d8; /* plum-8 */
+  --mxfp8: #953ea3; /* plum-11 */
+  --nvfp4: #2a7e3b; /* grass-11 */
+  /* The diagram's scenes (.net-scene): each attention kind's step 3, the timeline cell's hue as a background. */
+  --sliding-wash: #ffefd6; /* orange-3 */
+  --full-wash: #e0f8f3; /* teal-3 */
+  --bf16-wash: #f0f0f3; /* slate-3 */
   /* Alternate tone for a memory segment whose left neighbour has the same kind and tint: the same hue a step further
      from the canvas (darker on paper, lighter at night). */
   --alt-dl: -0.12;
@@ -62,21 +75,18 @@
      recedes behind the vivid experts read beside it; any real chroma on a pale red reads as pink. */
   --idle-l: 0.86;
   --idle-c: 0.1;
-  /* Expert grid cells and the mask/grid frame: quiet, but legible against the field. */
-  --cell: oklch(0.8 0.014 255);
-  --frame: oklch(0.66 0.018 255);
-  /* Dark teal wires between the diagram's boxes; the boxes themselves take their dtype's colour. */
-  --wire: oklch(0.45 0.055 205);
-  /* Domain hues as text: the same hue at the theme's text lightness (fills are tuned for 3:1, text needs 4.5:1). */
-  --domain-text-l: 0.5;
-  --domain-text-c: 0.2;
-  --sliding-text: oklch(from var(--sliding) var(--domain-text-l) min(c, var(--domain-text-c)) h);
-  --full-text: oklch(from var(--full) var(--domain-text-l) min(c, var(--domain-text-c)) h);
-  --bf16-text: oklch(from var(--bf16) var(--domain-text-l) min(c, var(--domain-text-c)) h);
-  --mxfp4-text: oklch(from var(--mxfp4) var(--domain-text-l) min(c, var(--domain-text-c)) h);
-  --mxfp8-text: oklch(from var(--mxfp8) var(--domain-text-l) min(c, var(--domain-text-c)) h);
-  --nvfp4-text: oklch(from var(--nvfp4) var(--domain-text-l) min(c, var(--domain-text-c)) h);
-  --fail: oklch(0.52 0.19 27);
+  --cell: #cdced6; /* slate-7 */
+  --frame: #80838d; /* slate-10 */
+  /* Wires between the diagram's boxes: a quiet slate, so hue is left to the data (the boxes take their dtype's colour). */
+  --wire: #80838d; /* slate-10 */
+  /* Domain hues as text: each scale's step 11, its text step; three nudged toward slate-12 to clear 4.6:1 on slate-3. */
+  --sliding-text: color-mix(in oklab, #cc4e00 89%, #1c2024); /* derived: orange-11 89% into slate-12 */
+  --full-text: color-mix(in oklab, #008573 89%, #1c2024); /* derived: teal-11 89% into slate-12 */
+  --bf16-text: #60646c; /* slate-11 */
+  --mxfp4-text: #953ea3; /* plum-11 */
+  --mxfp8-text: #953ea3; /* plum-11 */
+  --nvfp4-text: color-mix(in oklab, #2a7e3b 97%, #1c2024); /* derived: grass-11 97% into slate-12 */
+  --fail: color-mix(in oklab, #ce2c31 99%, #1c2024); /* derived: red-11 99% into slate-12 */
 
   color-scheme: light;
   accent-color: var(--line);
@@ -85,31 +95,46 @@
 }
 
 :root[data-theme='dark'] {
-  --paper: oklch(0.195 0.012 255);
-  --chrome: oklch(0.22 0.014 255);
-  --field: oklch(0.245 0.015 255);
-  --track: oklch(0.285 0.014 255);
-  --hairline: oklch(0.315 0.015 255);
-  --field-edge: oklch(0.55 0.02 255);
-  --muted: oklch(0.72 0.02 255);
-  --ink: oklch(0.94 0.008 255);
-  --line: oklch(0.74 0.13 255);
-  --line-hover: oklch(0.8 0.12 255);
-  --on-line: oklch(0.195 0.012 255);
-  --hover: oklch(0.74 0.13 255 / 0.08);
-  --now-wash: oklch(0.3 0.06 95);
+  --paper: #111113; /* slate-1 */
+  --chrome: #212225; /* slate-3 */
+  --field: #272a2d; /* slate-4 */
+  --track: #18191b; /* slate-2 */
+  --hairline: #363a3f; /* slate-6 */
+  --field-edge: #777b84; /* slate-10 */
+  --muted: #b0b4ba; /* slate-11 */
+  --ink: #edeef0; /* slate-12 */
+  --line: #0090ff; /* blue-9 */
+  --line-hover: #3b9eff; /* blue-10 */
+  --on-line: #111113; /* slate-1: 5.8:1 on blue-9, where white is 3.3:1 */
+  --now-wash: #2d2305; /* yellow-3 */
   --now-line: var(--now);
-  --band: oklch(0.37 0.09 252);
-  --band-muted: oklch(0.85 0.05 250);
+  --band: #0d2847; /* blue-3 */
+  --band-ink: #c2e6ff; /* blue-12 */
+  --band-muted: #70b8ff; /* blue-11 */
   --alt-dl: 0.12;
   --idle-l: 0.34;
   --idle-c: 0.2;
-  --cell: oklch(0.38 0.016 255);
-  --frame: oklch(0.5 0.02 255);
-  --wire: oklch(0.72 0.06 200);
-  --domain-text-l: 0.8;
-  --domain-text-c: 0.12;
-  --fail: oklch(0.72 0.17 25);
+  --cell: #43484e; /* slate-7 */
+  --frame: #777b84; /* slate-10 */
+  --wire: #777b84; /* slate-10 */
+  /* Dark scales, step 9 where it passes. Red-11 (--fail) against teal is ΔE 8.4, the floor band, the best of any Radix
+     red: errors are text with their icon, never a mark beside a teal one. */
+  --sliding: #f76b15; /* orange-9 */
+  --full: #12a594; /* teal-9 */
+  --bf16: #5a6169; /* slate-8 */
+  --mxfp4: #e796f3; /* plum-11 */
+  --mxfp8: #ab4aba; /* plum-9 */
+  --nvfp4: #46a758; /* grass-9 */
+  --sliding-wash: #331e0b; /* orange-3 */
+  --full-wash: #0d2d2a; /* teal-3 */
+  --bf16-wash: #18191b; /* slate-2 */
+  --sliding-text: #ffa057; /* orange-11 */
+  --full-text: #0bd8b6; /* teal-11 */
+  --bf16-text: #b0b4ba; /* slate-11 */
+  --mxfp4-text: #e796f3; /* plum-11 */
+  --mxfp8-text: #e796f3; /* plum-11 */
+  --nvfp4-text: #71d083; /* grass-11 */
+  --fail: #ff9592; /* red-11 */
 
   color-scheme: dark;
 }
@@ -322,14 +347,19 @@ kbd {
 .stop-slider-value { font: 500 var(--type-meta)/1.2 var(--font-mono); color: var(--ink); }
 .stop-slider { width: 100%; margin: 0; accent-color: var(--line); }
 
-/* Controls header toggles, both two icon segments in a recessed well whose pressed segment is filled in --line, exactly one pressed: the diagram mode (Network / Layer) and the theme (Light / Dark). The focus ring is drawn inset so it doesn't double the well's border (--on-line on the pressed segment). */
-.theme-switch, .mode-switch { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hairline); border-radius: 3px; background: var(--track); }
-.theme-option, .mode-option { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; padding: 0; border: 0; border-radius: 2px; background: transparent; color: var(--muted); cursor: pointer; }
-.theme-option:hover, .mode-option:hover { color: var(--ink); }
-.theme-option[aria-pressed='true'], .mode-option[aria-pressed='true'] { color: var(--on-line); background: var(--line); }
-.theme-option:focus-visible, .mode-option:focus-visible { outline-offset: -2px; }
-.theme-option[aria-pressed='true']:focus-visible, .mode-option[aria-pressed='true']:focus-visible { outline-color: var(--on-line); }
-.theme-option .button-icon, .mode-option .button-icon { height: 14px; }
+/* Icon segments in a recessed well, exactly one pressed: the theme (Light / Dark, in the Controls header). The dtype
+   filter (.dtype-well) takes the same well. The pressed theme is a solid --line tile with its icon in --on-line (as
+   .button-primary), so the pick reads at a glance in both themes; the other stays a hollow ink icon on the well. The
+   focus ring is drawn inset so it doesn't double the well's border, in --on-line on the pressed tile. */
+.theme-switch, .dtype-well { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--hairline); border-radius: 3px; background: var(--track); }
+.theme-option { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 22px; padding: 0; border: 0; border-radius: 2px; background: transparent; color: var(--ink); cursor: pointer; }
+.theme-option:hover { background: var(--hover); }
+.theme-option[aria-pressed='true'] { background: var(--line); color: var(--on-line); }
+.theme-option[aria-pressed='true']:hover { background: var(--line-hover); }
+.theme-option[aria-pressed='false'] .button-icon { fill: none; stroke: currentColor; stroke-width: 1.4; }
+.theme-option:focus-visible { outline-offset: -2px; }
+.theme-option[aria-pressed='true']:focus-visible { outline-color: var(--on-line); }
+.theme-option .button-icon { height: 14px; }
 
 /* The name of the sidebar button under the mouse or keyboard focus (HoverTip), fixed so it can leave the scroll box; a plain field-tier label, no shadow (the memory lens stays the one card with one). */
 .hover-tip { position: fixed; z-index: 30; padding: 4px 7px; border: 1px solid var(--hairline); border-radius: 2px; background: var(--field); color: var(--ink); font: 500 var(--type-meta)/1.2 var(--font-ui); white-space: nowrap; pointer-events: none; }
@@ -393,22 +423,27 @@ kbd {
   gap: 8px 16px;
 }
 
-.export-button.button-secondary,
-.dtype-chip.button-secondary {
+.export-button.button-secondary {
   gap: 6px;
   padding: 5px 10px;
   font-size: var(--type-meta);
 }
-.dtype-chip.button-secondary { font-family: var(--font-mono); }
 
-.table-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.dtype-legend { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+/* View, then output: the dtype legend, a hairline, Export last. */
+.table-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+/* `dtype` then its well of chips, the chips one width each. */
+.dtype-legend { display: flex; align-items: center; gap: 8px; padding-right: 12px; border-right: 1px solid var(--hairline); }
+.dtype-legend-label { color: var(--muted); font: 600 var(--type-meta)/1 var(--font-ui); }
+.dtype-well { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .dtype-chip.bf16 { --chip: var(--bf16); }
 .dtype-chip.mxfp4 { --chip: var(--mxfp4); }
 .dtype-chip.mxfp8 { --chip: var(--mxfp8); }
 .dtype-chip.nvfp4 { --chip: var(--nvfp4); }
-/* Every type counts by default and its chip looks plain; a click strikes a type out: label muted, swatch hatched. */
-.dtype-chip[aria-pressed='false'] { color: var(--muted); }
+/* A filter, so a segment in a well like the theme switch's, not a bordered button like Export. Its state is the swatch
+   alone: solid in its type's colour when on, hollow when off (off, not disabled: it still answers the pointer). */
+.dtype-chip { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 22px; padding: 0 8px; border: 0; border-radius: 2px; background: transparent; color: var(--ink); font: 600 var(--type-meta)/1 var(--font-mono); cursor: pointer; }
+.dtype-chip:hover { background: var(--hover); }
+.dtype-chip:focus-visible { outline-offset: -2px; }
 .dtype-chip[aria-pressed='false'] .dtype-swatch { background: transparent; box-shadow: inset 0 0 0 1.5px var(--chip); }
 .dtype-swatch { width: 10px; height: 10px; border-radius: 2px; }
 .dtype-swatch.bf16 { background: var(--bf16); }
@@ -498,15 +533,6 @@ kbd {
   outline: none;
 }
 
-/* Media controls: four equal-width buttons spanning the sidebar. */
-.form-actions {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.form-actions-group { display: contents; }
-
 .add-model {
   display: flex;
   flex-direction: column;
@@ -550,16 +576,18 @@ kbd {
   background: var(--line-hover);
 }
 
+/* A secondary button is a raised control, as an input is: the field's fill inside a 3:1 edge, so it stands off the
+   sidebar, the page and the cards alike; hover tints that fill toward the accent and edges it in --line. */
 .button-secondary {
   padding: 8px 14px;
   border-color: var(--field-edge);
-  background: transparent;
+  background: var(--field);
   color: var(--ink);
 }
 
 .button-secondary:hover:not(:disabled) {
   border-color: var(--line);
-  background: var(--hover);
+  background: color-mix(in oklab, var(--line) 10%, var(--field));
 }
 
 .button-primary:disabled,
@@ -584,28 +612,33 @@ kbd {
   width: auto;
 }
 
-/* The timeline under the play controls, as in a video editor: a flat 8 px cell per decoder block at its true x, framed by [ and ] in / out marks for the ends (Input, Output), with a ▼ over the selected one. */
+/* The timeline, in two bands on the memory rows' grid: over the diagram the block track (a flat 8 px cell per decoder block at its true x, ⟨ ⟩ marks for the ends, a playhead line riding the token); under it the position counter and the step lane. The track and the lane span the memory bars exactly, from the weights bar's left edge to the KV segment's right edge, so every bar in the panel has one width. */
 
+/* The ⟨ ⟩ marks sit in 12 px columns outside the bars' span: the column gap on the left, the panel's margin on the right. */
 .timeline-row {
   display: grid;
-  grid-template-columns: 16px minmax(0, 1fr) 16px;
+  grid-column: 2 / -1;
+  grid-template-columns: 12px minmax(0, 1fr) 12px;
   align-items: center;
-  margin-top: 2px; /* with the row's own 8 px over the track, room for the ▼ */
+  margin: 0 -12px;
 }
 .timeline {
   position: relative;
+  isolation: isolate; /* so the hit layer below can sit under the cells */
   height: 8px;
   touch-action: none;
   user-select: none;
   cursor: pointer;
   outline: none;
 }
-/* A 24 px tall pointer target around the 8 px track, the row's height. */
-.timeline::after {
+/* A 24 px tall pointer target around the 8 px track, the row's height: each cell's own, and under the cells one for
+   the gaps between groups. */
+.timeline::after, .timeline-cell::after {
   content: '';
   position: absolute;
   inset: -8px 0;
 }
+.timeline::after { z-index: -1; }
 .timeline:focus-visible {
   outline: 1px solid var(--line);
   outline-offset: 2px;
@@ -615,14 +648,61 @@ kbd {
   top: 0;
   bottom: 0;
   box-sizing: border-box;
-  border-right: 1px solid var(--chrome); /* a 1 px seam between neighbours, in the sidebar's colour */
+  border-right: 1px solid var(--paper); /* a 1 px seam between neighbours, in the page's colour */
 }
 /* The ⟩ sits flush against the last cell, as the ⟨ does against the first. */
 .timeline-cell:last-child { border-right: 0; }
 .timeline-cell.sliding { background: var(--sliding); }
 .timeline-cell.full { background: var(--full); }
 .timeline-cell.end { background: var(--bf16); }
-/* An end: a 16 × 24 hit area holding a 2 px ⟨ or ⟩ mark 14 px tall and 6 px wide, its open side flush against the track,
+/* Position marks (Timeline's Pin): a span at the mark's x whose colour the mark takes, its top 12 px over the track.
+   The selected block's mark, the playhead and the hover preview all draw over the cells; the playhead, last, over the
+   other two. */
+.timeline-mark, .timeline-head, .timeline-preview { position: absolute; top: -12px; z-index: 1; transform: translateX(-50%); pointer-events: none; }
+.timeline-pin { display: block; overflow: visible; fill: currentColor; }
+.timeline-pin-halo, .timeline-pin-line { fill: none; stroke-linecap: round; }
+.timeline-pin-halo { stroke: var(--paper); stroke-width: 4; }
+.timeline-pin-line { stroke: currentColor; stroke-width: 2; }
+/* The selected block: a --line mark through its middle. */
+.timeline-mark { color: var(--line); }
+/* The playhead: while the token is in a block, a --now-line mark at its front, moved every frame while playing, so it
+   shows how far the token got, along the track and through its block; it stands in for the selected block's mark. */
+.timeline-head { color: var(--now-line); }
+/* The hover preview: the ▼ alone, muted, at the pointer's x wherever on the track; the tip under it names the block and step. */
+.timeline-preview { color: var(--muted); }
+/* The token's group zoomed to the track's width, under the diagram: a segment per inspector step, as wide as its beats and
+   numbered as the diagram's step badges; the step the token is at turns --now. As wide as the track and the memory bars. */
+.timeline-lane { position: relative; grid-column: 2 / -1; height: 14px; cursor: pointer; touch-action: none; user-select: none; }
+.timeline-stage {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  border-right: 1px solid var(--paper); /* the cells' 1 px seam */
+  background: var(--track);
+  color: var(--muted);
+  font: 600 10px/14px var(--font-mono);
+  text-align: center;
+}
+/* A 24 px tall pointer target around the 14 px step, as the track has. */
+.timeline-stage::after { content: ''; position: absolute; inset: -5px 0; }
+.timeline-stage:last-child { border-right: 0; }
+/* As the diagram's steps: every step the token has reached, its own included, checked (filled --now) the beat it gets there. */
+.timeline-stage.done { background: var(--now); color: var(--now-ink); }
+/* The transport, after the Architecture title: five identical 28 px squares, as tall as the header's chips and Export,
+   with their 16 px icons, in three groups 8 px apart: reset; previous op, play, next op (2 px apart); the loop toggle.
+   8 px more than the header's gap sets it apart from the title; its auto right margin keeps it beside the title and
+   the actions at the right edge. */
+.timeline-transport { display: flex; align-items: center; gap: 8px; margin-left: 8px; margin-right: auto; }
+.timeline-transport .button-secondary { width: 28px; height: 28px; padding: 0; }
+.timeline-transport .button-icon { height: 16px; }
+.transport-steps { display: flex; gap: 2px; }
+/* Play/Pause, the transport's main control: always filled --line with an --on-line icon; its icon tells playing from paused. */
+.timeline-transport .button-secondary.play-button { border-color: var(--line); background: var(--line); color: var(--on-line); }
+.timeline-transport .button-secondary.play-button:hover:not(:disabled) { border-color: var(--line-hover); background: var(--line-hover); }
+/* Loop's state is its icon's centre dot, not a fill: off, the arrows alone; on, the arrows round the dot. */
+.timeline-transport .loop-toggle[aria-pressed='false'] .loop-dot { display: none; }
+/* An end: a 12 × 24 hit area holding a 2 px ⟨ or ⟩ mark 14 px tall and 6 px wide, its open side flush against the track,
    its ends reaching 3 px over and under it and its point facing out. */
 .timeline-end {
   position: relative;
@@ -636,7 +716,7 @@ kbd {
 .timeline-end:hover { color: var(--ink); }
 .timeline-end.selected { color: var(--line); }
 .timeline-end.selected.now { color: var(--now-line); }
-.timeline-end svg {
+.timeline-end > svg {
   position: absolute;
   top: 5px;
   width: 6px;
@@ -646,33 +726,17 @@ kbd {
   stroke: currentColor;
   stroke-width: 2;
 }
-.timeline-end:first-child svg { right: 0; }
-.timeline-end:last-child svg { left: 0; }
+.timeline-end:first-child > svg { right: 0; }
+.timeline-end:last-child > svg { left: 0; }
 .timeline-end:focus-visible { outline: 1px solid var(--line); outline-offset: 0; }
-.timeline-cell.selected::before,
-.timeline-cell:hover::before,
-.timeline-end.selected::before,
-.timeline-end:hover::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% + 4px); /* 1 px above the marks' arms, which reach 3 px over the track: one height everywhere */
-  width: 8px;
-  height: 5px;
-  background: var(--line);
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  transform: translateX(-50%);
-}
-/* The cell under the pointer: a muted ▼, where a click would move the selection. */
-.timeline-cell:not(.selected):hover::before,
-.timeline-end:not(.selected):hover::before { background: var(--muted); }
-/* The token's cell: the ▼ turns --now while the selection rides with it. */
-.timeline-cell.selected.now::before,
-.timeline-end.selected.now::before { background: var(--now-line); }
-/* Over a mark, the ▼ sits centred over it, at the same height as over the cells. */
-.timeline-end:is(.selected, :hover)::before { top: -1px; bottom: auto; }
-.timeline-end:first-child:is(.selected, :hover)::before { left: calc(100% - 3px); }
-.timeline-end:last-child:is(.selected, :hover)::before { left: 3px; }
+/* Over an end, the ▼ alone, centred over its mark at the blocks' ▼ height (the button's top is 8 px over the track),
+   in the same colours (the mark's own colour says it too). */
+.timeline-end-pin { display: none; position: absolute; top: -4px; transform: translateX(-50%); color: var(--muted); }
+.timeline-end:is(.selected, :hover) .timeline-end-pin { display: block; }
+.timeline-end.selected .timeline-end-pin { color: var(--line); }
+.timeline-end.selected.now .timeline-end-pin { color: var(--now-line); }
+.timeline-end:first-child .timeline-end-pin { left: calc(100% - 3px); }
+.timeline-end:last-child .timeline-end-pin { left: 3px; }
 
 .attn-kind { font: 600 var(--type-micro)/1.2 var(--font-ui); white-space: nowrap; }
 .attn-kind.sliding { color: var(--sliding-text); }
@@ -684,6 +748,18 @@ kbd {
 .detail-facts div { display: contents; }
 .detail-facts dt { color: var(--muted); }
 .detail-facts dd { margin: 0; }
+/* The tour, in the layer detail's place: contents as a segmented well (the current chapter a solid --line tile), the step, Back and Continue. */
+.tour-button { width: 100%; margin-top: 12px; }
+.tour { display: grid; gap: 10px; padding-top: 16px; border-top: 1px solid var(--ink); }
+.tour-head { display: flex; align-items: center; justify-content: space-between; }
+.tour-toc { display: flex; gap: 2px; margin: 0; padding: 2px; list-style: none; border: 1px solid var(--hairline); border-radius: 3px; background: var(--track); }
+.tour-toc button { height: 22px; padding: 0 6px; border: 0; border-radius: 2px; background: transparent; color: var(--ink); font: 600 var(--type-meta)/1 var(--font-ui); white-space: nowrap; cursor: pointer; }
+.tour-toc button:hover { background: var(--hover); }
+.tour-toc button[aria-current='step'] { background: var(--line); color: var(--on-line); }
+.tour-title { margin: 0; font: 600 var(--type-body)/1.3 var(--font-ui); }
+.tour p { margin: 0; font: 400 var(--type-meta)/1.5 var(--font-ui); }
+.tour p.tour-io { color: var(--muted); font-family: var(--font-mono); }
+.tour-controls { display: flex; gap: 8px; }
 
 /* Tables: an ink rule opens, hairlines divide; full width on a fixed grid, columns equal unless a table sets their shares */
 
@@ -740,8 +816,11 @@ tfoot th {
   font: 600 var(--type-body)/1.3 var(--font-ui);
 }
 
+/* Scrolls sideways without a bar: the timeline (and a trackpad or Shift+wheel) moves it, and the camera follows the
+   token and the selection. */
 .diagram-scroll {
   overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .kda-stop { stop-color: var(--sliding); }
@@ -753,6 +832,7 @@ tfoot th {
    map's above at any group width; a group wider than the column scrolls. */
 .net-svg {
   display: block;
+  will-change: transform;
 }
 
 .slab .face {
@@ -826,9 +906,10 @@ tfoot th {
 .net-section-rule { stroke: var(--field-edge); stroke-width: 1; }
 .net-step rect { fill: var(--paper); stroke: var(--field-edge); stroke-width: 1; }
 .net-step text { fill: var(--muted); font: 600 10px var(--font-mono); text-anchor: middle; dominant-baseline: central; }
-/* The step the token is at, in the current block's --now overlay: it moves on with the token. */
-.net-flow .net-step rect { stroke: var(--now-line); stroke-width: var(--now-stroke); }
-.net-flow .net-step text { fill: var(--now-line); }
+/* In the current block's --now overlay: every step the token has reached, its own included, is checked (filled --now) the
+   beat it gets there. */
+.net-flow .net-step rect { fill: var(--now); stroke: var(--now-line); stroke-width: var(--now-stroke); }
+.net-flow .net-step text { fill: var(--now-ink); }
 
 .net-cap {
   fill: var(--muted);
@@ -853,14 +934,6 @@ tfoot th {
 }
 .net-cap .nvfp4 {
   fill: var(--nvfp4-text);
-}
-.net-bracket {
-  stroke: var(--field-edge);
-  stroke-width: 1;
-}
-
-.net-pointer {
-  fill: transparent;
 }
 
 .net-label {
@@ -899,12 +972,19 @@ tfoot th {
 .net-part.out .face { fill: none; stroke: var(--sf); stroke-width: 1.5; }
 .net-mem.out { fill: none; stroke: var(--seg); stroke-width: 1.5; }
 .memory-seg.out { background: transparent; box-shadow: inset 0 0 0 1.5px var(--seg); }
+/* The Architecture panel's row head column, shared by the memory rows' heads and the timeline bands' heads. */
+.panel.network { --row-head: 102px; }
 /* A memory row (Network over the diagram, Layer under it): head, weights bar, KV segment, 12 px apart (the tape's KV_GAP).
-   Every row takes its columns from the panel's --mem-w / --mem-kv (the model's weights and KV cache ∝ bytes), so the rows'
-   bars and KV segments share one width and one place; the head is 7 ch wide, the length of `Network`. */
-.memory-map { display: grid; grid-template-columns: 7ch minmax(0, var(--mem-w)) minmax(4px, var(--mem-kv)); align-items: center; column-gap: 12px; font: 600 var(--type-body)/1.2 var(--font-mono); }
+   The columns come from --mem-w / --mem-kv (weights and KV cache ∝ bytes): the panel's, the model's split, shared by the
+   Network row and the timeline's bands; the Layer row sets its group's own. The head column is `--row-head` throughout. */
+.memory-map, .timeline-band { display: grid; grid-template-columns: var(--row-head) minmax(0, var(--mem-w)) minmax(4px, var(--mem-kv)); align-items: center; column-gap: 12px; }
+.memory-map { font: 600 var(--type-body)/1.2 var(--font-mono); }
 .memory-map-head { white-space: nowrap; }
+/* The row heads (Network, Timeline, Step, Layer): one face, the UI's at meta size. */
+.memory-map-head, .timeline-band-head { font: 600 var(--type-meta)/1.1 var(--font-ui); }
 .memory-bar { position: relative; display: flex; gap: 1px; height: 18px; cursor: crosshair; }
+/* A row without a KV cache: the bar takes the KV column too, so it ends where every other row and band does. */
+.memory-bar.wide { grid-column: 2 / -1; }
 .memory-seg { flex-basis: 0; flex-shrink: 1; min-width: 4px; border-radius: 0; }
 .memory-swatch { width: 10px; height: 10px; border-radius: 2px; }
 .net-mem-hit { fill: transparent; cursor: crosshair; }
@@ -916,7 +996,8 @@ tfoot th {
 .net-tape-size.idle, .memory-bar-size.idle { --under: oklch(from var(--seg) var(--idle-l) calc(c * var(--idle-c)) h); }
 .net-tape-size.out { fill: var(--ink); }
 .memory-bar-size.out { color: var(--ink); }
-.memory-kv { position: relative; height: 18px; }
+/* As wide as its grid column, said outright: WebKit otherwise lays the segment out at the whole row's width on first load. */
+.memory-kv { position: relative; width: 100%; height: 18px; }
 /* The export's tape row label, left of its first bar: the memory row head's type, in SVG. */
 .net-tape-head { fill: var(--ink); font: 600 var(--type-body)/1 var(--font-mono); text-anchor: start; dominant-baseline: central; }
 .memory-lens { position: fixed; z-index: 20; padding: 8px; background: var(--field); border: 1px solid var(--hairline); border-radius: 4px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.25); pointer-events: none; font-size: var(--type-meta); }
@@ -958,6 +1039,21 @@ tfoot th {
 .config-dialog { width: min(960px, calc(100vw - 48px)); max-height: calc(100vh - 48px); padding: 20px 24px; border: 1px solid var(--hairline); border-radius: 4px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 32px rgb(0 0 0 / 0.35); overflow: auto; }
 .config-dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 .config-dialog-close { position: sticky; top: 0; float: right; z-index: 1; width: 32px; background: var(--paper); }
+/* Models on one scale: one row per model, its facts, its parameters (total, active) against the largest, its blocks as columns. */
+.compare-dialog { max-width: 760px; }
+.compare-list { list-style: none; margin: 12px 0 0; padding: 0; }
+.compare-row { display: grid; grid-template-columns: 1fr; gap: 4px; width: 100%; padding: 10px 0; border: 0; border-top: 1px solid var(--hairline); background: transparent; color: var(--ink); text-align: left; cursor: pointer; }
+.compare-row:hover { background: var(--hover); }
+.compare-row[aria-current='true'] .compare-name { color: var(--line); }
+.compare-name { font: 600 var(--type-body)/1.2 var(--font-ui); }
+.compare-facts { color: var(--muted); font: 500 var(--type-meta)/1.2 var(--font-mono); }
+.compare-bar { position: relative; height: 8px; background: var(--track); }
+.compare-total, .compare-active { position: absolute; left: 0; top: 0; height: 100%; }
+.compare-total { background: var(--field-edge); }
+.compare-active { background: var(--ink); }
+.compare-shape { width: 100%; height: 40px; }
+.compare-shape .full { fill: var(--full); }
+.compare-shape .sliding { fill: var(--sliding); }
 
 .cfg-line {
   white-space: pre;
@@ -1013,35 +1109,44 @@ tfoot th {
   outline: none;
 }
 
-/* The selected block: a wide --line selection around the whole block (frame from its label down past its captions,
-   bracket, pointer, label). The token's dynamics stay inside it (.net-flow). */
-.net-group.selected .net-bg {
-  stroke: var(--line);
-  stroke-width: 2;
-}
-
-.net-group.selected .net-bracket {
-  stroke: var(--line);
-  stroke-width: 2;
-}
-
-.net-group.selected .net-pointer {
-  fill: var(--line);
-}
-
+/* The selected block: its label in --line; its two cuts (.net-cut.selected) mark where it starts and ends. The token's dynamics stay inside it (.net-flow). */
 .net-group.selected .net-label {
   fill: var(--line);
 }
 
-.net-group:focus-visible .net-bracket {
-  stroke: var(--line);
-  stroke-width: 3;
+/* The selected group at full strength, every other one receding, so the selection reads wherever the view is scrolled. Off in the PNG export (no .focus). */
+.net-svg.focus .net-group:not(.selected) { opacity: 0.45; }
+
+/* Scenes: each group's span, cut to cut, as a timeline clip in its attention kind's colour (the block track's cells)
+   at its scale's step 3, a background its parts keep full contrast on. A hairline cut between every two groups, the
+   selected group's in and out cuts in --line. */
+.net-scene { stroke: none; pointer-events: none; }
+.net-scene.sliding { fill: var(--sliding-wash); }
+.net-scene.full { fill: var(--full-wash); }
+.net-scene.end { fill: var(--bf16-wash); }
+
+.net-cut {
+  stroke: var(--hairline);
+  stroke-width: 1;
+  pointer-events: none;
 }
+
+.net-cut.selected {
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+/* A group's attention band, solid in the timeline track's cell colour over its washed scene (Input and Output in bf16's). */
+.net-band { stroke: none; }
+.net-band.sliding { fill: var(--sliding); }
+.net-band.full { fill: var(--full); }
+.net-band.end { fill: var(--bf16); }
+.net-group:focus-visible .net-band { stroke: var(--line); stroke-width: 2; }
 
 /* The token's overlay copies let clicks through to the parts underneath, which name their inspector step. */
 .net-flow { pointer-events: none; }
 
-/* The token's path through the current block: a --now copy that NetworkView lights one beat at a time (a part's outline, then the whole arrow on from it, then the next part), holding when done before the next block. Every --now line is one thin width, `--now-stroke`. */
+/* The token's path through the current block: a --now copy of the whole path, clipped at the token's front, which sweeps it left to right at one speed, block after block. Every --now line is one thin width, `--now-stroke`. */
 .net-flow .net-group-stream,
 .net-flow .net-wire {
   stroke: var(--now-line);
@@ -1169,8 +1274,13 @@ tfoot th {
   gap: 18px;
 }
 
+/* Off-screen cards skip layout and paint until scrolled near (`content-visibility`): a new block re-lays out only what
+   shows, so following the token from block to block does not stall playback. Held at a typical card's height until
+   first shown, then at their own (`auto`), so the scroll height stays close. */
 .layer-stage {
   position: relative;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 560px;
 }
 
 .layer-stage > :last-child {
@@ -1197,10 +1307,14 @@ tfoot th {
   padding: 0 3px;
   border: 1px solid var(--field-edge);
   border-radius: 2px;
-  background: var(--paper);
+  background: var(--field); /* the card's own fill: one colour inside and outside the badge's frame */
   font: 600 var(--type-micro)/1 var(--font-mono);
   color: var(--muted);
 }
+
+/* The step clicked on the diagram: framed in --line, as the diagram frames the selected block. */
+.layer-stage.linked { border-color: var(--line); box-shadow: inset 0 0 0 1px var(--line); }
+.layer-stage.linked .stage-num { border-color: var(--line); color: var(--line); }
 
 .attn-tag {
   font-size: var(--type-micro);

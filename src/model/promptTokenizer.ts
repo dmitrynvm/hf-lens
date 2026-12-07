@@ -1,6 +1,5 @@
 import { Tokenizer } from '@huggingface/tokenizers'
-import { tokenizerFamily, type Segment } from './chatTemplate'
-import type { GptOssConfig } from './config'
+import type { Segment, TokenizerFamily } from './chatTemplate'
 import { HUB } from './hub'
 import { TiktokenEncoder } from './tiktoken'
 
@@ -20,6 +19,16 @@ export interface PromptTokenizer {
   isControl(id: number): boolean
   piece(id: number): string
 }
+
+/** A request to the tokenizer worker: tokenize each segment list with `repo`'s tokenizer. */
+export interface TokenizeRequest {
+  id: number
+  repo: string
+  family: TokenizerFamily
+  lists: Segment[][]
+}
+/** The worker's answer to request `id`: one token list per segment list, or why it failed. */
+export type TokenizeReply = { id: number; tokens: PromptToken[][] } | { id: number; error: string }
 
 const cache = new Map<string, Promise<PromptTokenizer>>()
 
@@ -64,10 +73,10 @@ async function loadKimi(repo: string): Promise<PromptTokenizer> {
 }
 
 /** The repo's tokenizer, fetched once per repo; a failed load is forgotten so a retry refetches. */
-export function loadPromptTokenizer(repo: string, c: GptOssConfig): Promise<PromptTokenizer> {
+export function loadPromptTokenizer(repo: string, family: TokenizerFamily): Promise<PromptTokenizer> {
   let p = cache.get(repo)
   if (!p) {
-    p = tokenizerFamily(c) === 'kimi' ? loadKimi(repo) : loadHf(repo)
+    p = family === 'kimi' ? loadKimi(repo) : loadHf(repo)
     p.catch(() => cache.delete(repo))
     cache.set(repo, p)
   }
